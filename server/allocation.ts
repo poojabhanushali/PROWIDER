@@ -45,7 +45,28 @@ async function runAllocationTransaction<T>(fn: (tx: Transaction) => Promise<T>):
   throw lastError;
 }
 
+const serviceChains = new Map<string, Promise<unknown>>();
+
+async function withServiceLock<T>(serviceId: string, task: () => Promise<T>): Promise<T> {
+  const previous = serviceChains.get(serviceId) ?? Promise.resolve();
+  const run = previous.then(task, task);
+  serviceChains.set(
+    serviceId,
+    run.then(
+      () => undefined,
+      () => undefined
+    )
+  );
+  return run;
+}
+
 export async function allocateLeadById(leadId: string): Promise<AllocationResult> {
+  if (!adminDb) throw new Error('Allocation service is not configured.');
+  const match = /^[0-9]{10}_(.+)$/.exec(leadId);
+  return withServiceLock(match ? match[1] : leadId, () => allocateLeadByIdUnlocked(leadId));
+}
+
+async function allocateLeadByIdUnlocked(leadId: string): Promise<AllocationResult> {
   if (!adminDb) throw new Error('Allocation service is not configured.');
   const period = currentPeriod();
   const nowMs = Date.now();

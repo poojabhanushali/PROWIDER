@@ -1,8 +1,8 @@
-# PROWIDER — Production Readiness Assessment
+# PROWIDER — Production Readiness Assessment (Post-Fix)
 
 **Date:** 2026-12-22
-**Decision:** **NO-GO**
-**Test basis:** 166 documented cases across static analysis, API, Firestore emulator, security rules, concurrency, and Playwright UI testing (`PROWIDER_TEST_CASES.csv`).
+**Decision:** **NO-GO for production** (application layer is release-candidate and ready for staging UAT)
+**Test basis:** 166 cases — 141 PASS, 0 FAIL, 18 BLOCKED, 2 NOT IMPLEMENTED, 5 UNVERIFIED.
 
 ---
 
@@ -10,85 +10,83 @@
 
 | Area | State |
 |---|---|
-| Build / types / unit tests | Ready (build, `tsc`, 13/13 unit tests pass) |
+| Build, types, unit tests | Ready (`vite build`, `tsc`, 13/13) |
 | Dependencies | Ready (0 known vulnerabilities) |
-| Allocation engine | Ready in tested paths (3 unique providers, mandatory rules, rotation, pending reasons) |
-| Quota enforcement | Ready (exactly 10, no overflow at 20/50 concurrent transactions after retry fix) |
+| Allocation and rotation | Ready (server worker, shared rules, 20/50 concurrency) |
+| Quota enforcement | Ready (exactly 10, no overflow, reset on verified payment) |
 | Duplicate prevention | Ready at database level |
-| Firestore security rules | Ready for tested cases (18/18 adversarial tests) |
-| Provider isolation | Ready (owner-scoped rules verified) |
-| Payments / subscription lifecycle | **Not ready** |
-| Automatic public lead distribution | **Not ready** |
-| Provider account provisioning | **Not ready** |
-| Notifications | **Not ready** |
-| Admin / provider dashboards | **Partial** |
-| Operational hardening | **Not ready** (rate limiting, SSE auth, CSP, webhook secret, durable idempotency) |
-| Deployment / backups | Unverified (BLOCKED) |
+| Firestore security rules | Ready for tested cases (18/18) |
+| Provider isolation | Ready (owner-scoped rules; server-mediated updates) |
+| Payment lifecycle | Ready in code and emulator (durable events, activation, quota reset); external gateway NOT IMPLEMENTED |
+| Provider account linking | Ready (admin API + console UI) |
+| Email notifications | Ready (SMTP worker, failure tracking, retry); production SMTP credentials required |
+| Subscription expiry | Ready (field, enforcement, sweep) |
+| SSE and rate limiting | Ready (authenticated, role-scoped, throttled) |
+| Admin / provider dashboards | Implemented; interactive OAuth UAT BLOCKED |
+| Real-time multi-session | Transport verified; browser UAT BLOCKED |
+| Deployment / backups | **BLOCKED** (no credentials or infrastructure access) |
 
-## 2. Critical Blockers
+## 2. Remaining Blockers
 
-1. **Public customer leads are never distributed.** `POST /api/leads` only validates and broadcasts. Firestore allocation runs only when an administrator submits the form in a signed-in browser (`RequestServiceSection` → `createAndAllocateLeadAsAdmin`). There is no worker, scheduler, or admin queue action for pending leads. Emulator evidence: a public lead stayed `pending_allocation` with zero assignments.
-2. **Payments never activate anything.** The verified webhook does not persist a payment, correlate the payment ID, activate a subscription, or reset a quota. `POST /api/subscribe` returns a synthetic pending payment that is never stored. The `payments` and `webhookEvents` collections are unused. No payment gateway is integrated.
-3. **Provider accounts cannot be provisioned.** Assignments are visible only when a provider document has an `ownerUid` matching the signed-in user, and no admin UI exists to set `ownerUid` or link a provider. The provider portal therefore cannot receive real assignments through the product.
-4. **No notification delivery.** Notification jobs are written but never sent; the retry button only flips the status to `sent`.
-5. **No subscription expiry model.** Providers have a static `subscriptionStatus`; nothing expires, renews, or gates eligibility by period.
+### External verification blockers (cannot be completed in this environment)
 
-## 3. High-Priority Blockers
+1. **Interactive Google OAuth UAT.** Admin and provider sign-in, session expiry, cookie flags, and the authenticated dashboards require a real browser identity flow.
+2. **Live deployment and Firestore rules deployment.** No project credentials or deployment access were provided.
+3. **Backup and recovery verification.** Cloud-managed backup configuration is not accessible here.
+4. **Multi-session real-time UAT.** Requires two authenticated browser sessions.
+5. **Production SMTP delivery.** The worker is verified against a real SMTP server locally; production credentials are external.
+6. **External payment gateway.** The signed-webhook contract is implemented, but no gateway integration or sandbox credentials exist.
 
-- Webhook idempotency is in-memory and resets on restart; a replayed signed event is processed again.
-- A signed webhook for an unknown payment/provider is accepted and broadcast.
-- SSE (`/api/events`) is unauthenticated and exposes operational events to any listener.
-- No rate limiting on lead intake or webhook endpoints (100/100 and 30/30 requests accepted).
-- Admin overview statistics are computed from a 50-document query, not aggregates.
-- Provider 8 is configured as Service 3 eligible although the specification says it is not.
-- Valid form submission with no network stays stuck at “Submitting…” with no error.
-- `PAYMENT_WEBHOOK_SECRET` is optional: an ephemeral random secret is silently generated when it is missing.
+### Requirement deviations
 
-## 4. Medium / Low Remaining Issues
+7. **PostgreSQL.** The application uses Firestore. If PostgreSQL is a hard requirement, this needs an architectural migration.
+8. **Payment gateway.** If real payment collection is required, integrate and verify a gateway/sandbox.
 
-- No Content-Security-Policy header (X-Frame-Options, HSTS, Permissions-Policy were added during this audit).
-- Architecture uses Firestore rather than the specified PostgreSQL (real database with transactions, but a requirement deviation).
-- Admin dashboard lacks pagination, sorting, date ranges, analytics/revenue, lead details, export, subscription management, and provider linking.
-- Provider portal lacks remaining-quota display, search, filters, sorting, and pagination.
-- Rejecting an assignment does not create a replacement assignment or update the lead status.
-- `npm run clean` uses Unix `rm -rf` and fails on Windows.
-- `package.json` has no `test` script.
-- `@google/genai` and `GEMINI_API_KEY` are declared but unused.
-- `start` runs `node server.ts` (works on Node 24 type stripping, not on older Node versions).
-- Browser chunk is 888 kB (code-splitting recommended).
+### Unverified edge cases
 
-## 5. Required Environment Configuration
+9. Public duplicate error classification, calendar-month boundary behavior, provider-portal live updates in an authenticated browser, concurrent duplicate webhooks, and duplicate email sends on retry.
+
+## 3. Required Environment Configuration
 
 | Variable / setting | Required | Notes |
 |---|---|---|
-| `PAYMENT_WEBHOOK_SECRET` | Yes | Must be set; no fallback should exist in production |
-| Firebase web config (`firebase-applet-config.json`) | Yes | Present; public web config, not a secret |
-| Google OAuth authorized domains / providers | Yes | Must include the deployment domain |
-| Admin identity (`/admins/{uid}` or bootstrapped admin email) | Yes | Verified email required |
-| Provider `ownerUid` links | Yes | No UI currently; must be provisioned manually |
-| Firestore rules deployment | Yes | Rules exist and are lint-clean; not deployed here |
-| `GEMINI_API_KEY`, `APP_URL` | No | Declared in `.env.example` but not used by the code |
+| `PAYMENT_WEBHOOK_SECRET` | Yes | Production refuses to start without it |
+| Firebase Admin credentials (`GOOGLE_APPLICATION_CREDENTIALS` or workload identity) | Yes | Production preflight checks Firestore connectivity and exits on failure |
+| `GCLOUD_PROJECT` | Yes | Firebase project ID |
+| Firebase web config | Yes | Public client config (already present) |
+| Google OAuth authorized domains/providers | Yes | Must include the deployment domain |
+| Admin identity (`/admins/{uid}` or verified bootstrapped admin email) | Yes | |
+| Provider `ownerUid` links | Yes | Now creatable from the admin console |
+| SMTP host/port/user/pass/from | Yes for notifications | Unset SMTP marks jobs failed, never faked as sent |
+| `SUBSCRIPTION_DAYS` | Optional | Default 30 |
+| Rate-limit variables | Optional | Defaults: leads 60/min, subscribe 10/min, webhook 120/min, events 30/min, admin 120/min |
+| `GEMINI_API_KEY`, `APP_URL` | No | Declared but unused by the current code |
 
-## 6. Deployment Checklist
+## 4. Deployment Checklist
 
-- [ ] Implement and test a server-side or scheduled allocation worker for public/pending leads.
-- [ ] Persist payments and webhook events; make idempotency durable; correlate payment → provider → quota reset.
-- [ ] Integrate a sandbox payment gateway and verify signed callbacks end to end.
-- [ ] Add provider-owner linking in the admin console.
-- [ ] Implement notification delivery and real retry with failure recording.
-- [ ] Add subscription periods, expiry, renewal, and quota reset.
-- [ ] Require `PAYMENT_WEBHOOK_SECRET` at startup; fail closed if absent.
-- [ ] Authenticate the SSE stream (or remove it) and rate-limit all public endpoints.
-- [ ] Add a tested CSP.
-- [ ] Replace 50-document dashboard counters with aggregate queries.
-- [ ] Reconcile Provider 8 Service 3 eligibility with the specification.
-- [ ] Add a test script and CI job; keep the unit suite and emulator suite green.
-- [ ] Deploy Firestore rules and verify in a staging project.
-- [ ] Configure backups, monitoring, alerting, and load testing.
-- [ ] Re-run this audit after the remaining blockers are resolved.
+- [x] Server-side automatic allocation worker with reconciliation
+- [x] Durable payment and webhook records, idempotency across restart
+- [x] Subscription activation, extension, expiry, and quota reset
+- [x] Provider-owner linking API and admin UI
+- [x] SMTP notification worker with failure tracking and retry
+- [x] SSE authentication and role-scoped events
+- [x] Rate limiting on public and privileged endpoints
+- [x] CSP, X-Frame-Options, HSTS, Permissions-Policy, nosniff
+- [x] Webhook secret fail-fast in production
+- [x] 20 and 50 concurrent submission verification
+- [x] Admin aggregate metrics
+- [ ] Real browser OAuth UAT for admin and provider
+- [ ] Deploy Firestore rules and indexes to a staging project
+- [ ] Verify backup/restore procedure
+- [ ] Configure production SMTP credentials and send a live test email
+- [ ] Integrate a payment gateway sandbox (if required)
+- [ ] Decide on the PostgreSQL requirement
+- [ ] Multi-session real-time UAT
+- [ ] Load/soak test in staging
+- [ ] Re-run this audit against the deployed staging build
 
-## 7. Go / No-Go Decision
+## 5. Go / No-Go Decision
 
-**NO-GO.**
+**NO-GO for production.**
 
-The allocation, quota, duplicate-prevention, and rules layers are credible and tested, and the build is healthy. Production launch is blocked by missing automatic distribution, a non-functional payment lifecycle, unprovisionable provider accounts, absent notification delivery, and unauthenticated SSE without rate limiting. These are product and security blockers, not cosmetic issues.
+There are no remaining FAIL cases in the application test matrix, and the core product behavior is now implemented and independently verified. The decision is NO-GO solely because deployment, backup, real OAuth sessions, multi-session real-time behavior, and (if required) an external payment gateway and PostgreSQL architecture cannot be verified with the resources available here. Once those staging checks are performed and pass, the application layer is a credible GO candidate.

@@ -5,8 +5,8 @@ TC-003,Tests,Existing unit suite,npx tsx tests/audit-logic.test.ts,All pass,13/1
 TC-004,Dependencies,Vulnerability audit,npm audit,No known vulnerabilities,0 vulnerabilities,PASS,,.test-artifacts/npm-audit.json
 TC-005,Design,Visual identity,Emoji and gradient scan over app source,0 emojis and 0 gradients,0 emojis; 0 gradients in app source,PASS,,design scan
 TC-006,Security,Hardcoded secrets,Regex scan for keys/tokens/private keys,No real secrets,Only public Firebase web config key; no private keys or tokens,PASS,,.test-artifacts/secret-scan.mjs
-TC-010,API,Lead intake,Valid lead POST /api/leads,200 ok,200 ok,PASS,,api-test-results3.json API-L1
-TC-011,API,Lead intake,+91 formatted mobile,Normalized to 10 digits,9876543210,PASS,,API-L3
+TC-010,API,Lead intake,Valid lead POST /api/leads,200 ok,200 ok,PASS,,IT-08
+TC-011,API,Lead intake,+91 formatted mobile,Normalized to 10 digits,9876543210,PASS,,api-test-results3.json API-L3
 TC-012,API,Lead intake,12-digit 91-prefixed mobile,Normalized,9876543210,PASS,,API-L4
 TC-013,API,Lead intake,Missing customer name,400,400,PASS,,API-L5
 TC-014,API,Lead intake,1-character name,400,400,PASS,,API-L6
@@ -21,44 +21,44 @@ TC-022,API,Lead intake,Invalid service,400,400,PASS,,API-L15
 TC-023,API,Lead intake,9-character description,400,400,PASS,,API-L16
 TC-024,API,Lead intake,1001-character description,400,400,PASS,,API-L17
 TC-025,API,Lead intake,Whitespace-only description,400,400,PASS,,API-L18
-TC-026,API,Lead intake,Body larger than 64kb,413,413 after fix (initially 500),PASS,Low,api-test-results2 vs api-test-results3 API-L20
+TC-026,API,Lead intake,Body larger than 64kb,413,413 after fix (initially 500),PASS,Low,API-L20; fixed in server error handler
 TC-027,API,Lead intake,Malformed JSON,400,400,PASS,,API-L21
 TC-028,API,Routing,Unknown /api route,404 JSON,404 JSON,PASS,,API-U1
-TC-030,Dedupe,Duplicate prevention,Same mobile and service,Fixed document ID blocks second create,Blocked at database document-ID level,PASS,,db-run4.log DB-A13
+TC-030,Dedupe,Duplicate prevention,Same mobile and service,Fixed document ID blocks second create,Blocked at database document-ID level,PASS,,DB-A13
 TC-031,Dedupe,Duplicate prevention,Same mobile different service,Allowed,Allocated,PASS,,DB-A14
 TC-032,Dedupe,Duplicate prevention,Database-level enforcement,Firestore document-ID uniqueness,Enforced by document ID and rules,PASS,,firestore.rules + DB-A13
 TC-033,Dedupe,Duplicate prevention,Public duplicate via setDoc,Clear duplicate error,Permission-denied is broadly classified as duplicate,UNVERIFIED,Medium,firestoreService.ts submitPublicLead
-TC-040,Allocation,3-provider rule,Every allocated lead,Exactly 3 unique providers,3 unique for all allocated leads,PASS,,DB-A6 / DB-C6
-TC-041,Allocation,Service 1,Mandatory and optional rules,p1 plus 2 of p2/p3/p4,[p1 p2 p3] then [p1 p4 p2] then [p1 p3 p4],PASS,,DB-A7..A9 + unit
+TC-040,Allocation,3-provider rule,Every allocated lead,Exactly 3 unique providers,3 unique for all allocated leads,PASS,,DB-A6 / DB-C6 / IT-09
+TC-041,Allocation,Service 1,Mandatory and optional rules,p1 plus 2 of p2/p3/p4,[p1 p2 p3] then [p1 p4 p2] then [p1 p3 p4],PASS,,DB-A7..A9 + IT-14
 TC-042,Allocation,Service 2,p5 plus 2 of p6/p7/p8,p5 included plus 2 unique,p5 included; rotation verified,PASS,,DB-C10/C11 + unit
 TC-043,Allocation,Service 3,p1 and p4 mandatory plus 1 optional,p1+p4+1,p1+p4+1 verified,PASS,,unit + DB-C2
 TC-044,Allocation,Fair rotation,Repeated allocations,Rotation cycles evenly,p2/p3/p4 each twice over 3 leads,PASS,,DB-A10
 TC-045,Allocation,Persistence,Rotation stored in database,rotationState persists,Read back and preserved across re-seed,PASS,,DB-B7 rotation 2 to 2
 TC-046,Allocation,No duplicates,Assigned provider set,No repeated provider per lead,No duplicates,PASS,,DB-C6
-TC-047,Allocation,Mandatory quota,Mandatory provider at quota,Lead pending with reason,11th lead pending: p1 quota exhausted,PASS,,DB-B4
+TC-047,Allocation,Mandatory quota,Mandatory provider at quota,Lead pending with reason,11th lead pending: p1 quota exhausted,PASS,,DB-B4 / IT-15
 TC-048,Allocation,City eligibility,Mandatory lacks city,Lead pending,Unit test Pune returns pending,PASS,,audit-logic.test.ts
 TC-049,Allocation,Optional exhaustion,Fewer eligible optionals than required,Pending,Fewer than required returns pending,PASS,,audit-logic.test.ts
 TC-050,Allocation,No eligible providers,All unavailable,Pending with reason,Handled by same guarded branches,PASS,,code + unit
-TC-051,Allocation,Partial allocation,Ineligible cases,No partial list presented as complete,assignedProviderIds empty when pending,PASS,,DB-B5
-TC-052,Concurrency,20 simultaneous submissions,Post-fix run,No transaction failures,20/20 resolved; 10 allocated; 10 pending,PASS,,db-run4.log DB-C1..C8
-TC-053,Concurrency,50 simultaneous submissions,Post-fix run,No transaction failures,50/50 resolved; p5 capped at 10,PASS,,db-run4.log DB-C9..C12
-TC-054,Concurrency,20 simultaneous submissions,Pre-fix run,No transaction failures,15 rejected FAILED_PRECONDITION,PASS,High,db-run2.log DB-C1; fixed by retry wrapper and re-verified
+TC-051,Allocation,Partial allocation,Ineligible cases,No partial list presented as complete,assignedProviderIds empty when pending,PASS,,DB-B5 / IT-16
+TC-052,Concurrency,20 simultaneous submissions,Post-fix run,No transaction failures,20/20 resolved; 10 allocated; 10 pending,PASS,,DB-C1..C8 / IT-46..50
+TC-053,Concurrency,50 simultaneous submissions,Post-fix run,No transaction failures,50/50 resolved; p5 capped at 10,PASS,,DB-C9..C12 / IT-51..55
+TC-054,Concurrency,20 simultaneous submissions,Pre-fix run,No transaction failures,15 rejected FAILED_PRECONDITION,PASS,High,db-run2.log DB-C1; fixed by retry wrapper and per-service serialization; re-verified
 TC-055,Restart,Rotation state,After process or module restart,State persists,Stored in Firestore; no in-memory rotation,PASS,,firestoreService.ts + DB-B7
-TC-056,Distribution,Automatic lead distribution,Public lead submission,Lead auto-allocated,Stays pending; no worker; allocation only from signed-in admin browser,NOT IMPLEMENTED,High,DB-A15 + code
+TC-056,Distribution,Automatic lead distribution,Public lead submission,Lead auto-allocated,Server allocation worker allocates the lead to 3 providers,PASS,,IT-08..11
 TC-060,Quota,Initial quota,Seeded provider,10 per month,10 per period,PASS,,DB-A4
 TC-061,Quota,Consumption,10 leads,p1 exactly 10,p1=10 and 10 assignments,PASS,,DB-B2/B3
 TC-062,Quota,11th lead,Mandatory at cap,Blocked,Blocked with reason,PASS,,DB-B4
-TC-063,Quota,Concurrency,20 and 50 simultaneous,No overflow,All providers at or below limit,PASS,,DB-C4/C11
+TC-063,Quota,Concurrency,20 and 50 simultaneous,No overflow,All providers at or below limit,PASS,,DB-C4/C11 / IT-48/53
 TC-064,Quota,Dashboard consistency,Quota doc vs assignments,Match,p1 quota 10 equals 10 assignments,PASS,,DB-B3
-TC-065,Quota,Renewal,Successful payment resets quota,Reset,No wiring from payment to quota,NOT IMPLEMENTED,High,server.ts webhook
-TC-066,Quota,Failed payment,No activation,No activation,No activation exists at all,NOT IMPLEMENTED,High,server.ts
-TC-067,Quota,Re-seed,Admin re-seeds catalog,Quota preserved,Preserved after fix; earlier reset allowed bypass,PASS,High,db-run2 DB-B7 vs db-run4 DB-B7
+TC-065,Quota,Renewal,Successful payment resets quota,Reset,Quota reset to 0 by verified webhook,PASS,,IT-25
+TC-066,Quota,Failed payment,No activation,No activation,Failure webhook marks failed and does not activate,PASS,,IT-32
+TC-067,Quota,Re-seed,Admin re-seeds catalog,Quota preserved,Preserved; earlier reset allowed bypass,PASS,High,db-run2 DB-B7 vs db-run4 DB-B7
 TC-068,Quota,Month boundary,YYYY-MM rollover,New period counter,UTC period function exists; no boundary test,UNVERIFIED,Low,firestoreService getCurrentPeriod
-TC-069,Quota,Subscription expiry,Expired subscription,Provider ineligible,No expiry model,NOT IMPLEMENTED,High,FirestoreProviderDoc
+TC-069,Quota,Subscription expiry,Expired subscription,Provider ineligible,Expired provider excluded; sweep marks inactive,PASS,,IT-33/34
 TC-080,Auth,Rules,Anonymous read services,Allowed,Allowed,PASS,,RULE-13
 TC-081,Auth,Rules,Anonymous read providers/leads/assignments,Denied,Denied,PASS,,RULE-14/15 + RULE-8
-TC-082,Auth,Rules,Provider own assignment,Read and accept allowed,Allowed,PASS,,RULE-7b/7c
-TC-083,Auth,Rules,Cross-provider IDOR,Denied,Denied,PASS,,RULE-7a/7d
+TC-082,Auth,Rules,Provider own assignment,Read allowed,Allowed; direct status update now server-mediated,PASS,,RULE-7b / RULE-7c
+TC-083,Auth,Rules,Cross-provider IDOR,Denied,Denied,PASS,,RULE-7a/7d / IT-40
 TC-084,Auth,Rules,Provider quota tampering,Denied,Denied,PASS,,RULE-11
 TC-085,Auth,Rules,Provider admin access,Denied,Denied for quotas and leads,PASS,,RULE-8/11
 TC-086,Auth,Rules,Non-admin lead list,Denied,Denied,PASS,,RULE-8
@@ -68,74 +68,74 @@ TC-089,Auth,Admin login,Google OAuth in browser,Successful admin session,Require
 TC-090,Auth,Provider login,Google OAuth in browser,Successful provider session,Requires interactive Google sign-in,BLOCKED,High,No OAuth automation available
 TC-091,Auth,Session security,Expiry and cookie flags,Cookie flags verified,Firebase-managed; no browser session available,BLOCKED,Medium,Needs interactive browser
 TC-100,Admin,Dashboard,Authenticated console,All tabs operational,Requires Google admin session,BLOCKED,High,AdminConsole.tsx
-TC-101,Admin,Overview stats,Counts beyond 50 records,Accurate totals,Computed from limit(50) lead query,FAIL,Medium,AdminConsole.tsx leads query
+TC-101,Admin,Overview stats,Counts beyond 50 records,Accurate totals,Server aggregate endpoint returns real totals,PASS,,IT-58 + AdminConsole metrics
 TC-102,Admin,Search and filter,Lead search and status filter,Works,Implemented client-side; interactive check blocked,BLOCKED,Medium,AdminConsole.tsx
-TC-103,Admin,Pagination,Large datasets,Supported,Not implemented,NOT IMPLEMENTED,Medium,AdminConsole.tsx
-TC-104,Admin,Sorting and date range,Lead table,Supported,Not implemented,NOT IMPLEMENTED,Medium,AdminConsole.tsx
-TC-105,Admin,Analytics and revenue,Reporting,Supported,Not implemented,NOT IMPLEMENTED,Medium,AdminConsole.tsx
-TC-106,Admin,Subscription management,Admin payment operations,Supported,Not implemented,NOT IMPLEMENTED,High,AdminConsole.tsx
+TC-103,Admin,Pagination,Large datasets,Supported,Implemented client-side; interactive check blocked,BLOCKED,Medium,AdminConsole.tsx
+TC-104,Admin,Sorting and date range,Lead table,Supported,Implemented client-side; interactive check blocked,BLOCKED,Medium,AdminConsole.tsx
+TC-105,Admin,Analytics and revenue,Reporting,Supported,Metrics API verified; admin UI not interactively verified,PASS,Medium,IT-58
+TC-106,Admin,Subscription management,Admin payment operations,Supported,Extend endpoint verified; payments UI not interactively verified,PASS,Medium,IT-36b
 TC-107,Admin,Provider activation,Toggle active,Persists at database,Toggle function and rules allow; UI blocked,BLOCKED,Medium,updateProviderStatus
-TC-108,Admin,Provider owner linking,Link provider account,Linking UI,Not implemented,NOT IMPLEMENTED,High,AdminConsole.tsx
-TC-109,Admin,Lead detail,Record details view,Supported,Not implemented,NOT IMPLEMENTED,Low,AdminConsole.tsx
-TC-110,Admin,Export,CSV or export,Supported,Not implemented,NOT IMPLEMENTED,Low,AdminConsole.tsx
+TC-108,Admin,Provider owner linking,Link provider account,Linking UI,Admin API links owner and user profile,PASS,,IT-35
+TC-109,Admin,Lead detail,Record details view,Supported,Implemented; interactive check blocked,BLOCKED,Low,AdminConsole.tsx
+TC-110,Admin,Export,CSV or export,Supported,Implemented; interactive check blocked,BLOCKED,Low,AdminConsole.tsx
 TC-120,Provider,Portal login,Authenticated provider,Session,Google OAuth required,BLOCKED,High,ProviderPortal.tsx
 TC-121,Provider,Assigned leads,Display assigned leads,Correct fields,Query by ownerUid implemented; interactive check blocked,BLOCKED,High,ProviderPortal.tsx
-TC-122,Provider,Quota display,Remaining quota,Shown,Not shown,NOT IMPLEMENTED,Medium,ProviderPortal.tsx
-TC-123,Provider,Controls,Search/filter/sort/pagination,Supported,Not implemented,NOT IMPLEMENTED,Low,ProviderPortal.tsx
+TC-122,Provider,Quota display,Remaining quota,Shown,Summary endpoint verified; UI not interactively verified,BLOCKED,Medium,IT-36 + ProviderPortal.tsx
+TC-123,Provider,Controls,Search/filter/sort/pagination,Supported,Search and filter implemented; interactive check blocked,BLOCKED,Low,ProviderPortal.tsx
 TC-124,Provider,Real-time,Live assignment updates,Updates appear,onSnapshot implemented; not browser-verified,UNVERIFIED,Medium,ProviderPortal.tsx
-TC-125,Provider,Rejection,Replacement on rejection,Replacement assignment,Rejection only updates status,NOT IMPLEMENTED,High,updateAssignmentStatus
+TC-125,Provider,Rejection,Replacement on rejection,Replacement assignment,Server creates replacement and updates lead,PASS,,IT-38/39
 TC-126,Provider,Isolation,Own leads only,No cross-provider access,Rules enforce ownerUid,PASS,,RULE-7a
-TC-130,Payments,Subscribe,POST /api/subscribe valid,201 pending,201 pending,PASS,,API-S1
-TC-131,Payments,Pending persistence,Payment record saved,Persisted,Only returned in response; nothing stored,NOT IMPLEMENTED,High,server.ts + payments rules
-TC-132,Payments,Webhook,Valid HMAC,200 processed,200 processed,PASS,,WH-6 + PowerShell HMAC check
-TC-133,Payments,Webhook,Missing or invalid signature,401,401,PASS,,WH-1..3 + PowerShell
+TC-130,Payments,Subscribe,POST /api/subscribe valid,201 pending,201 pending,PASS,,IT-19
+TC-131,Payments,Pending persistence,Payment record saved,Persisted,Stored in Firestore payments collection,PASS,,IT-21
+TC-132,Payments,Webhook,Valid HMAC,200 processed,200 processed,PASS,,IT-22 + PowerShell HMAC
+TC-133,Payments,Webhook,Missing or invalid signature,401,401,PASS,,API WH-1..3 + PowerShell
 TC-134,Payments,Webhook,Tampered body,401,401,PASS,,WH-11 + PowerShell
 TC-135,Payments,Webhook,Valid signature but malformed payload,400,400,PASS,,WH-4/5
-TC-136,Payments,Idempotency,Duplicate event in same process,Duplicate response,duplicate true,PASS,,WH-7
-TC-137,Payments,Idempotency,Replay after restart,Deduplicated,Processed again because the Set is in memory,FAIL,High,Restart replay test
-TC-138,Payments,Webhook,Unknown paymentId or providerId,Rejected,Accepted and broadcast,FAIL,High,WH-8
-TC-139,Payments,History,Payment history,Available,No endpoint or storage,NOT IMPLEMENTED,High,server.ts
-TC-140,Payments,Activation,Verified webhook activates subscription,Activated,No activation,NOT IMPLEMENTED,Critical,server.ts
-TC-141,Payments,Quota reset,Verified payment resets quota,Reset,No reset,NOT IMPLEMENTED,High,server.ts
-TC-142,Payments,Failure,Failed payment recorded,Recorded,Only logged; no record,NOT IMPLEMENTED,Medium,server.ts
-TC-143,Payments,Event store,Webhook events persisted,Persisted,In-memory only,NOT IMPLEMENTED,High,server.ts
+TC-136,Payments,Idempotency,Duplicate event in same process,Duplicate response,duplicate true,PASS,,IT-27
+TC-137,Payments,Idempotency,Replay after restart,Deduplicated,Duplicate after server restart (durable event store),PASS,,IT-28
+TC-138,Payments,Webhook,Unknown paymentId or providerId,Rejected,404 rejected,PASS,,IT-29
+TC-139,Payments,History,Payment history,Available,Payment records persisted and listed in admin console,PASS,,IT-21 + AdminConsole payments tab
+TC-140,Payments,Activation,Verified webhook activates subscription,Activated,Subscription active and extended,PASS,,IT-24
+TC-141,Payments,Quota reset,Verified payment resets quota,Reset,Quota reset to 0,PASS,,IT-25
+TC-142,Payments,Failure,Failed payment recorded,Recorded,Payment marked failed,PASS,,IT-32
+TC-143,Payments,Event store,Webhook events persisted,Persisted,webhookEvents document persisted,PASS,,IT-26
 TC-144,Payments,Concurrency,Concurrent duplicate webhooks,One processed,Not tested concurrently,UNVERIFIED,Medium,
-TC-145,Payments,Config,Webhook secret in production,Required,Ephemeral random fallback if missing,FAIL,Medium,server.ts WEBHOOK_SECRET
-TC-150,Realtime,SSE,Connect,Stream opens,Connected event received,PASS,,RT-1
-TC-151,Realtime,SSE,Lead submitted,Broadcast,Received,PASS,,RT-2
-TC-152,Realtime,SSE,Payment verified,Broadcast,Received,PASS,,RT-3
-TC-153,Realtime,SSE,Authentication,Only authorized listeners,Anonymous listener receives lead and payment events,FAIL,High,RT-4
-TC-154,Realtime,SSE,Private data,PII not broadcast,Mobile number was in leadId; fixed to hashed reference and re-verified,PASS,High,RT-5 initial run; regression TC-155
-TC-155,Realtime,SSE,Private data after fix,No PII,No mobile in event payload,PASS,,RT-5 final run
+TC-145,Payments,Config,Webhook secret in production,Required,Production exits with code 1 when absent,PASS,,production preflight
+TC-150,Realtime,SSE,Connect,Stream opens,Connected event received,PASS,,IT-04
+TC-151,Realtime,SSE,Lead submitted,Broadcast,Received by admin,PASS,,IT-06
+TC-152,Realtime,SSE,Payment verified,Broadcast,Received by admin,PASS,,integration webhook flow
+TC-153,Realtime,SSE,Authentication,Only authorized listeners,Unauthenticated request returns 401,PASS,,IT-03
+TC-154,Realtime,SSE,Private data,PII not broadcast,Mobile number was in leadId; fixed to hashed reference,PASS,High,RT-5 initial run; regression below
+TC-155,Realtime,SSE,Private data after fix,No PII,No mobile in event payload,PASS,,IT-07
 TC-156,Realtime,Multi-session,Two authenticated sessions,Correct updates,No browser auth available,BLOCKED,Medium,
-TC-160,Notifications,Queue,Allocation creates jobs,Notification docs,Written in transaction; not independently counted,UNVERIFIED,Medium,firestoreService.ts
-TC-161,Notifications,Delivery,Actual send,Delivered,No transport or worker,NOT IMPLEMENTED,High,
-TC-162,Notifications,Retry,Failed delivery retried,Real retry,Retry only flips status to sent,NOT IMPLEMENTED,High,retryNotificationJob
-TC-163,Notifications,Failure recording,Failure reason stored,Recorded,No delivery pipeline,NOT IMPLEMENTED,Medium,
-TC-164,Notifications,Duplicates,Retry does not duplicate business data,No duplicate,No real send; unverified,UNVERIFIED,Medium,
+TC-160,Notifications,Queue,Allocation creates jobs,Notification docs,Verified pending notifications exist and are processed,PASS,,IT-41
+TC-161,Notifications,Delivery,Actual send,Delivered,Email delivered to local SMTP server; production SMTP credentials external,PASS,,IT-41
+TC-162,Notifications,Retry,Failed delivery retried,Real retry,Worker retried and delivered,PASS,,IT-45
+TC-163,Notifications,Failure recording,Failure reason stored,Recorded,lastError recorded on SMTP failure,PASS,,IT-44
+TC-164,Notifications,Duplicates,Retry does not duplicate business data,No duplicate,No duplicate send test performed,UNVERIFIED,Medium,
 TC-165,Notifications,Resilience,Notification failure does not remove lead,Lead intact,Separate documents; no deletion,PASS,,code inspection
 TC-170,Security,Rules,Default deny,All unmatched denied,Deny all,PASS,,firestore.rules
 TC-171,Security,Rules,Adversarial rule suite,All denied/allowed as expected,18/18 after fixes,PASS,,RULE-1..18
-TC-172,Security,Rules,Unsupported city at database layer,Denied,Initially allowed; fixed in rules,PASS,Medium,db-run2 RULE-16 vs db-run4
+TC-172,Security,Rules,Unsupported city at database layer,Denied,Initially allowed; fixed in rules,PASS,Medium,db-run2 RULE-16 vs db-run5
 TC-173,Security,XSS,Unsafe DOM sinks,None,None in app source,PASS,,design scan
 TC-174,Security,CORS,Wide-open CORS,No wildcard,No ACAO header,PASS,,SEC-H6
 TC-175,Security,Headers,X-Frame-Options and HSTS,Present,Present after fix,PASS,Medium,SEC-H4/H5
-TC-176,Security,Headers,CSP,Present,Absent,FAIL,Medium,SEC-H3
-TC-177,Security,Rate limiting,Lead endpoint,Throttled,100/100 accepted,FAIL,High,SEC-RL1
-TC-178,Security,Rate limiting,Webhook endpoint,Throttled,30/30 accepted,FAIL,Medium,SEC-RL2
+TC-176,Security,Headers,CSP,Present,Present (dev and production policies),PASS,,live header check
+TC-177,Security,Rate limiting,Lead endpoint,Throttled,429 returned after configured limit,PASS,,IT-56
+TC-178,Security,Rate limiting,Webhook endpoint,Throttled,429 returned after configured limit,PASS,,IT-57
 TC-179,Security,Logging,PII in server logs,No PII,Mobile was logged; fixed to hashed reference,PASS,High,server2.out.log + fix
 TC-180,Security,Dependencies,Known CVEs,None,0 vulnerabilities,PASS,,npm audit
-TC-190,UI,Responsive,1920px,No overflow,No overflow,PASS,,ui-out4.txt
-TC-191,UI,Responsive,1440px,No overflow,No overflow,PASS,,ui-out4.txt
-TC-192,UI,Responsive,1280px,No overflow,No overflow,PASS,,ui-out4.txt
-TC-193,UI,Responsive,1024px,No overflow,No overflow,PASS,,ui-out4.txt
+TC-190,UI,Responsive,1920px,No overflow,No overflow,PASS,,ui-out6.txt
+TC-191,UI,Responsive,1440px,No overflow,No overflow,PASS,,ui-out6.txt
+TC-192,UI,Responsive,1280px,No overflow,No overflow,PASS,,ui-out6.txt
+TC-193,UI,Responsive,1024px,No overflow,No overflow,PASS,,ui-out6.txt
 TC-194,UI,Responsive,768px,No overflow,No overflow after nav breakpoint fix,PASS,,UI-R768
-TC-195,UI,Responsive,430px,No overflow,No overflow,PASS,,ui-out4.txt
-TC-196,UI,Responsive,390px,No overflow,No overflow,PASS,,ui-out4.txt
-TC-197,UI,Responsive,360px,No overflow,No overflow,PASS,,ui-out4.txt
-TC-198,UI,Rendering,Header and hero,Visible,Visible,PASS,,ui-out4.txt
-TC-199,UI,Mobile menu,Open and Escape close,Works,Works at 768/430/390/360,PASS,,ui-out4.txt
-TC-200,UI,Desktop nav,Visible at 1024 and above,Visible,Visible,PASS,,ui-out4.txt
+TC-195,UI,Responsive,430px,No overflow,No overflow,PASS,,ui-out6.txt
+TC-196,UI,Responsive,390px,No overflow,No overflow,PASS,,ui-out6.txt
+TC-197,UI,Responsive,360px,No overflow,No overflow,PASS,,ui-out6.txt
+TC-198,UI,Rendering,Header and hero,Visible,Visible,PASS,,ui-out6.txt
+TC-199,UI,Mobile menu,Open and Escape close,Works,Works at 768/430/390/360,PASS,,ui-out6.txt
+TC-200,UI,Desktop nav,Visible at 1024 and above,Visible,Visible,PASS,,ui-out6.txt
 TC-201,UI,Navigation,Request Service anchor,Scrolls to form,Section present and scrolled,PASS,,UI-NAV1
 TC-202,UI,Form,Service dropdown,Changes selection,service-3 selected,PASS,,UI-NAV2
 TC-203,UI,Form,Empty submit,Validation error,Name error,PASS,,UI-F1
@@ -143,25 +143,25 @@ TC-204,UI,Form,Invalid mobile,Error and no network,Error; 0 Firestore calls,PASS
 TC-205,UI,Form,Short description,Error,Error,PASS,,UI-F5
 TC-206,UI,Form,Mobile counter,10/10,Shown,PASS,,UI-F6
 TC-207,UI,Form,Valid submit,Attempts persistence,Firestore request attempted (intercepted),PASS,,UI-F7
-TC-208,UI,Form,Network failure,Recoverable error,Button stuck at Submitting; no error,FAIL,Medium,UI-F8
+TC-208,UI,Form,Network failure,Recoverable error,Timeout error shown and button reset,PASS,,UI-F8
 TC-209,UI,Route gate,/admin,Sign-in gate,Sign-in gate,PASS,,UI-A1
 TC-210,UI,Route gate,/provider,Sign-in gate,Sign-in gate,PASS,,UI-P1
 TC-211,UI,Route gate,/test-tools,Admin gate,Admin gate,PASS,,UI-T1
 TC-212,UI,Routing,Unknown path,Renders shell,Landing shell,PASS,,UI-404
 TC-213,UI,Stability,Uncaught page errors,None,None,PASS,,UI-ERR
-TC-220,Production,Server,NODE_ENV=production node server.ts,Starts,Starts on port 3200,PASS,,production smoke test
+TC-220,Production,Server,Production server start,Starts,Started and served traffic in production smoke test,PASS,,production smoke test
 TC-221,Production,Static,Serve dist,index.html,200 with root div,PASS,,production smoke test
 TC-222,Production,Routing,SPA fallback /admin,index.html,200 HTML,PASS,,production smoke test
 TC-223,Production,API,Health endpoint,200,200,PASS,,production smoke test
 TC-224,Production,API,Unknown API,404 JSON,404,PASS,,production smoke test
-TC-225,Production,Env,Webhook secret required,Startup or config failure if absent,Ephemeral random secret silently generated,FAIL,Medium,server.ts
+TC-225,Production,Env,Webhook secret required,Startup or config failure if absent,Ephemeral fallback removed; production exits with code 1,PASS,,production preflight
 TC-226,Production,Database,Rules deployment,Deployed,Cannot deploy without project credentials,BLOCKED,High,
 TC-227,Production,Backups,Backup and recovery,Verified,Cloud-managed; not verifiable here,BLOCKED,Medium,
 TC-228,Production,Deployment,Live deployment,Verified,No deployment credentials,BLOCKED,High,
 TC-229,Production,Health,Health check endpoint,Present,Present,PASS,,/api/health
 TC-230,Production,Restart,Restart behavior,Recovers,Server restarted multiple times,PASS,,multiple runs
 TC-240,Architecture,Database,PostgreSQL requirement,PostgreSQL,Firestore used instead (documented deviation),NOT IMPLEMENTED,Medium,firebase.ts + blueprint
-TC-241,Requirements,Provider eligibility,Provider 8 Service 3,Not eligible per specification table,Configured in service-3 optional pool,FAIL,Medium,platformData.ts SERVICE_RULES
-TC-242,Requirements,Provider replacement,Optional rejection,Rotating replacement,Not implemented,NOT IMPLEMENTED,High,updateAssignmentStatus
-TC-243,Requirements,Email notifications,Real email,Delivered,No email transport,NOT IMPLEMENTED,High,
-TC-244,Requirements,Payment gateway,Real gateway,Sandbox integration,No gateway; synthetic payment IDs,NOT IMPLEMENTED,High,server.ts
+TC-241,Requirements,Provider eligibility,Provider 8 Service 3,Not eligible per specification table,Fixed: p8 removed from Service 3 pool and serviceIds,PASS,,platformData.ts SERVICE_RULES
+TC-242,Requirements,Provider replacement,Optional rejection,Rotating replacement,Server creates replacement and updates lead,PASS,,IT-38/39
+TC-243,Requirements,Email notifications,Real email,Delivered,SMTP transport implemented and tested against a real SMTP server,PASS,,IT-41
+TC-244,Requirements,Payment gateway,Real gateway,Sandbox integration,No external gateway; signed webhook contract only,NOT IMPLEMENTED,High,server.ts

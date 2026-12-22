@@ -1,13 +1,6 @@
-import {
-  collection,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  where,
-} from 'firebase/firestore';
-import { RefreshCw, ShieldCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { collection, limit, onSnapshot, orderBy, query, where, type Timestamp } from 'firebase/firestore';
+import { Download, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { AVAILABLE_CITIES, SERVICE_RULES, type ServiceId } from '../data/platformData';
 import { OperationType, db, handleFirestoreError } from '../lib/firebase';
 import {
@@ -24,11 +17,36 @@ import {
 } from '../services/firestoreService';
 import { useAuth } from './AuthContext';
 
-type AdminTab = 'overview' | 'leads' | 'providers' | 'notifications' | 'test-tools' | 'audit';
+type AdminTab = 'overview' | 'leads' | 'providers' | 'payments' | 'notifications' | 'test-tools' | 'audit';
 
 interface AdminConsoleProps {
   initialTab?: AdminTab;
 }
+
+interface PaymentDoc {
+  id: string;
+  providerId: string;
+  amount: number;
+  currency: string;
+  status: string;
+  externalReference: string;
+  createdAt?: Timestamp;
+}
+
+interface AdminMetrics {
+  totalLeads: number;
+  allocatedLeads: number;
+  pendingLeads: number;
+  totalProviders: number;
+  activeProviders: number;
+  totalAssignments: number;
+  pendingNotifications: number;
+  successfulPayments: number;
+  pendingPayments: number;
+  revenue: number;
+}
+
+const PAGE_SIZE = 10;
 
 export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
   const { user, authReady, isAdmin, signInWithGoogle, signingIn, authError } = useAuth();
@@ -37,20 +55,56 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);
+
   const [providers, setProviders] = useState<FirestoreProviderDoc[]>([]);
   const [leads, setLeads] = useState<FirestoreLeadDoc[]>([]);
   const [quotas, setQuotas] = useState<FirestoreQuotaDoc[]>([]);
   const [notifications, setNotifications] = useState<FirestoreNotificationDoc[]>([]);
   const [auditLogs, setAuditLogs] = useState<FirestoreAuditLogDoc[]>([]);
+  const [payments, setPayments] = useState<PaymentDoc[]>([]);
+  const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
+  const [metricsError, setMetricsError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [leadFilter, setLeadFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [leadPage, setLeadPage] = useState(1);
+  const [selectedLead, setSelectedLead] = useState<FirestoreLeadDoc | null>(null);
+  const [linkEmails, setLinkEmails] = useState<Record<string, string>>({});
   const [sseConnected, setSseConnected] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
 
+  async function adminFetch(path: string, init: RequestInit = {}): Promise<any> {
+    if (!user) throw new Error('Admin authentication required.');
+    const token = await user.getIdToken();
+    const res = await fetch(path, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init.headers || {}),
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (HTTP ${res.status})`);
+    return data;
+  }
+
+  async function loadMetrics() {
+    try {
+      const data = await adminFetch('/api/admin/metrics');
+      setMetrics(data.metrics as AdminMetrics);
+      setMetricsError(null);
+    } catch (err) {
+      setMetricsError(err instanceof Error ? err.message : 'Unable to load metrics.');
+    }
+  }
+
   useEffect(() => {
-    if (!authReady || !isAdmin) return;
+    if (!authReady || !isAdmin || !user) return;
     const period = getCurrentPeriod();
 
     const unsubs = [
@@ -60,7 +114,7 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
         (err) => handleFirestoreError(err, OperationType.LIST, 'providers')
       ),
       onSnapshot(
-        query(collection(db, 'leads'), orderBy('createdAt', 'desc'), limit(50)),
+        query(collection(db, 'leads'), orderBy('createdAt', 'desc'), limit(200)),
         (snap) => setLeads(snap.docs.map((d) => d.data() as FirestoreLeadDoc)),
         (err) => handleFirestoreError(err, OperationType.LIST, 'leads')
       ),
@@ -79,17 +133,74 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
         (snap) => setAuditLogs(snap.docs.map((d) => d.data() as FirestoreAuditLogDoc)),
         (err) => handleFirestoreError(err, OperationType.LIST, 'auditLogs')
       ),
+      onSnapshot(
+        query(collection(db, 'payments'), orderBy('createdAt', 'desc'), limit(50)),
+        (snap) => setPayments(snap.docs.map((d) => d.data() as PaymentDoc)),
+        (err) => handleFirestoreError(err, OperationType.LIST, 'payments')
+      ),
     ];
 
-    const es = new EventSource('/api/events');
-    es.addEventListener('connected', () => setSseConnected(true));
-    es.onerror = () => setSseConnected(false);
+    void loadMetrics();
 
     return () => {
       for (const unsub of unsubs) unsub();
-      es.close();
     };
-  }, [authReady, isAdmin]);
+  }, [authReady, isAdmin, user]);
+
+  useEffect(() => {
+    if (!authReady || !isAdmin || !user) return;
+    let cancelled = false;
+    let es: EventSource | null = null;
+    void (async () => {
+      try {
+        const token = await user.getIdToken();
+        if (cancelled) return;
+        es = new EventSource(`/api/events?token=${encodeURIComponent(token)}`);
+        es.addEventListener('connected', () => setSseConnected(true));
+        es.onerror = () => setSseConnected(false);
+      } catch {
+        setSseConnected(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      es?.close();
+    };
+  }, [authReady, isAdmin, user]);
+
+  useEffect(() => {
+    setLeadPage(1);
+  }, [leadFilter, searchQuery, dateFrom, dateTo, sortOrder]);
+
+  const filteredLeads = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const fromMs = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null;
+    const toMs = dateTo ? new Date(`${dateTo}T23:59:59`).getTime() : null;
+
+    return leads
+      .filter((lead) => {
+        const matchesStatus = leadFilter === 'all' || lead.allocationStatus === leadFilter;
+        const matchesSearch =
+          !q ||
+          lead.customerName.toLowerCase().includes(q) ||
+          lead.normalizedMobile.includes(q) ||
+          lead.city.toLowerCase().includes(q) ||
+          lead.serviceId.toLowerCase().includes(q);
+        const createdMs = lead.createdAt?.toMillis?.() ?? null;
+        const matchesFrom = fromMs === null || (createdMs !== null && createdMs >= fromMs);
+        const matchesTo = toMs === null || (createdMs !== null && createdMs <= toMs);
+        return matchesStatus && matchesSearch && matchesFrom && matchesTo;
+      })
+      .sort((a, b) => {
+        const am = a.createdAt?.toMillis?.() ?? 0;
+        const bm = b.createdAt?.toMillis?.() ?? 0;
+        return sortOrder === 'desc' ? bm - am : am - bm;
+      });
+  }, [leads, leadFilter, searchQuery, dateFrom, dateTo, sortOrder]);
+
+  const pageCount = Math.max(1, Math.ceil(filteredLeads.length / PAGE_SIZE));
+  const safePage = Math.min(leadPage, pageCount);
+  const pagedLeads = filteredLeads.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   if (!authReady) {
     return (
@@ -139,21 +250,9 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
   }
 
   const quotaMap = new Map(quotas.map((q) => [q.providerId, q]));
-  const allocatedCount = leads.filter((l) => l.allocationStatus === 'allocated').length;
-  const pendingCount = leads.filter((l) => l.allocationStatus === 'pending_allocation').length;
-  const activeProviders = providers.filter((p) => p.isActive && p.verificationStatus === 'approved').length;
-
-  const filteredLeads = leads.filter((lead) => {
-    const matchesStatus = leadFilter === 'all' || lead.allocationStatus === leadFilter;
-    const q = searchQuery.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      lead.customerName.toLowerCase().includes(q) ||
-      lead.normalizedMobile.includes(q) ||
-      lead.city.toLowerCase().includes(q) ||
-      lead.serviceId.toLowerCase().includes(q);
-    return matchesStatus && matchesSearch;
-  });
+  const allocatedCount = metrics?.allocatedLeads ?? leads.filter((l) => l.allocationStatus === 'allocated').length;
+  const pendingCount = metrics?.pendingLeads ?? leads.filter((l) => l.allocationStatus === 'pending_allocation').length;
+  const activeProviders = metrics?.activeProviders ?? providers.filter((p) => p.isActive && p.verificationStatus === 'approved').length;
 
   async function handleSeed() {
     setBusy(true);
@@ -161,6 +260,7 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
     try {
       const res = await seedInitialCatalog();
       setStatusMessage(res.message);
+      await loadMetrics();
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Seed failed.');
     } finally {
@@ -181,16 +281,96 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
     }
   }
 
+  async function handleExtendSubscription(providerId: string) {
+    setBusy(true);
+    setStatusMessage(null);
+    try {
+      const data = await adminFetch('/api/admin/extend-subscription', {
+        method: 'POST',
+        body: JSON.stringify({ providerId, days: 30 }),
+      });
+      setStatusMessage(`Extended ${providerId} subscription to ${data.result.subscriptionExpiresAt}.`);
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : 'Subscription update failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleLinkProvider(providerId: string) {
+    const email = linkEmails[providerId]?.trim();
+    if (!email) {
+      setStatusMessage('Enter the provider account email first.');
+      return;
+    }
+    setBusy(true);
+    setStatusMessage(null);
+    try {
+      const data = await adminFetch('/api/admin/link-provider', {
+        method: 'POST',
+        body: JSON.stringify({ providerId, email }),
+      });
+      setStatusMessage(`Linked ${providerId} to ${data.result.email}.`);
+      setLinkEmails((prev) => ({ ...prev, [providerId]: '' }));
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : 'Provider linking failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleReconcile() {
+    setBusy(true);
+    setStatusMessage(null);
+    try {
+      const data = await adminFetch('/api/admin/reconcile', { method: 'POST' });
+      setStatusMessage(
+        `Reconciled ${data.result.scanned} pending lead(s): ${data.result.allocated} allocated, ${data.result.pending} still pending, ${data.result.errors} error(s).`
+      );
+      await loadMetrics();
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : 'Reconciliation failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleRetryNotification(id: string) {
     setBusy(true);
     try {
       await retryNotificationJob(id);
-      setStatusMessage(`Retried notification ${id}.`);
+      setStatusMessage(`Queued notification ${id} for retry by the email worker.`);
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Retry failed.');
     } finally {
       setBusy(false);
     }
+  }
+
+  function handleExportLeads() {
+    const header = ['id', 'customerName', 'normalizedMobile', 'city', 'serviceId', 'status', 'allocationStatus', 'assignedProviderIds', 'createdAt'];
+    const rows = filteredLeads.map((lead) =>
+      [
+        lead.id,
+        lead.customerName,
+        lead.normalizedMobile,
+        lead.city,
+        lead.serviceId,
+        lead.status,
+        lead.allocationStatus,
+        lead.assignedProviderIds.join('|'),
+        lead.createdAt?.toDate?.().toISOString?.() ?? '',
+      ]
+        .map((value) => `"${String(value).replace(/"/g, '""')}"`)
+        .join(',')
+    );
+    const blob = new Blob([[header.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `prowider-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
   async function handleBulkGenerate(count: number, serviceId: ServiceId) {
@@ -234,9 +414,10 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
     setBusy(true);
     setTestResult(null);
     try {
+      const token = await user!.getIdToken();
       const res = await fetch('/api/subscribe', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ providerId: 'p1', amount: 4999, currency: 'INR' }),
       });
       const data = await res.json();
@@ -270,9 +451,21 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
     { id: 'overview', label: 'Overview' },
     { id: 'leads', label: 'Leads' },
     { id: 'providers', label: 'Providers' },
+    { id: 'payments', label: 'Payments' },
     { id: 'notifications', label: 'Notifications' },
     { id: 'test-tools', label: 'Test Tools' },
     { id: 'audit', label: 'Audit Logs' },
+  ];
+
+  const metricCards = [
+    { label: 'Total Leads', value: metrics?.totalLeads ?? leads.length, tone: 'text-[#17191F]' },
+    { label: 'Allocated', value: allocatedCount, tone: 'text-[#16865B]' },
+    { label: 'Pending Allocation', value: pendingCount, tone: 'text-[#D99A2B]' },
+    { label: 'Active Providers', value: activeProviders, tone: 'text-[#17191F]' },
+    { label: 'Assignments', value: metrics?.totalAssignments ?? '—', tone: 'text-[#17191F]' },
+    { label: 'Revenue', value: metrics ? `${metrics.revenue}` : '—', tone: 'text-[#17191F]' },
+    { label: 'Pending Payments', value: metrics?.pendingPayments ?? '—', tone: 'text-[#D99A2B]' },
+    { label: 'Pending Emails', value: metrics?.pendingNotifications ?? '—', tone: 'text-[#D99A2B]' },
   ];
 
   return (
@@ -288,7 +481,16 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleReconcile()}
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] hover:bg-[#F1F3F7] text-[13px] font-semibold text-[#17191F] disabled:opacity-60"
+          >
+            <RefreshCw className="w-4 h-4 text-[#687386]" strokeWidth={1.75} aria-hidden="true" />
+            <span>Reconcile Pending</span>
+          </button>
           <button
             type="button"
             disabled={busy}
@@ -296,7 +498,7 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
             className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] hover:bg-[#F1F3F7] text-[13px] font-semibold text-[#17191F] disabled:opacity-60"
           >
             <ShieldCheck className="w-4 h-4 text-[#687386]" strokeWidth={1.75} aria-hidden="true" />
-            <span>Seed 3 Services & 8 Providers</span>
+            <span>Seed Catalog</span>
           </button>
         </div>
       </div>
@@ -327,41 +529,39 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
       {tab === 'overview' && (
         <div className="mt-6 space-y-6">
           <div className="rounded-lg border border-[#E7E9EF] bg-[#FFFFFF] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E7E9EF]">
-            <div className="p-4 sm:p-5">
-              <p className="text-xs font-medium text-[#687386]">Total Leads</p>
-              <p className="font-display text-2xl font-bold tabular-nums text-[#17191F] mt-1">{leads.length}</p>
-            </div>
-            <div className="p-4 sm:p-5 border-l border-[#E7E9EF] lg:border-l-0">
-              <p className="text-xs font-medium text-[#687386]">Allocated</p>
-              <p className="font-display text-2xl font-bold tabular-nums text-[#16865B] mt-1">{allocatedCount}</p>
-            </div>
-            <div className="p-4 sm:p-5">
-              <p className="text-xs font-medium text-[#687386]">Pending Allocation</p>
-              <p className="font-display text-2xl font-bold tabular-nums text-[#D99A2B] mt-1">{pendingCount}</p>
-            </div>
-            <div className="p-4 sm:p-5 border-l border-[#E7E9EF] lg:border-l-0">
-              <p className="text-xs font-medium text-[#687386]">Active Providers</p>
-              <p className="font-display text-2xl font-bold tabular-nums text-[#17191F] mt-1">{activeProviders}</p>
-            </div>
+            {metricCards.map((card) => (
+              <div key={card.label} className="p-4 sm:p-5">
+                <p className="text-xs font-medium text-[#687386]">{card.label}</p>
+                <p className={`font-display text-2xl font-bold tabular-nums mt-1 ${card.tone}`}>{card.value}</p>
+              </div>
+            ))}
           </div>
-
-          {providers.length === 0 && (
-            <div className="rounded-lg border border-[#E7E9EF] bg-[#FFFFFF] p-6 text-sm text-[#687386]">
-              No providers seeded in Firestore yet. Click &ldquo;Seed 3 Services & 8 Providers&rdquo; above to initialize the catalog and monthly quotas.
+          {metricsError && (
+            <div className="rounded-lg border border-[#EED39B] bg-[#FDF4E3] p-4 text-sm text-[#845A10]">
+              {metricsError}
             </div>
           )}
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => void loadMetrics()}
+              className="h-8 px-3 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] hover:bg-[#F1F3F7] text-xs font-semibold text-[#17191F]"
+            >
+              Refresh metrics
+            </button>
+          </div>
         </div>
       )}
 
       {tab === 'leads' && (
         <div className="mt-6 space-y-4">
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search customer, mobile, city, or service..."
-              className="flex-1 h-9 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] px-3 text-[13px] text-[#17191F]"
+              placeholder="Search customer, mobile, city, service..."
+              className="lg:col-span-2 h-9 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] px-3 text-[13px] text-[#17191F]"
             />
             <select
               value={leadFilter}
@@ -371,7 +571,39 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
               <option value="all">All statuses</option>
               <option value="allocated">Allocated</option>
               <option value="pending_allocation">Pending allocation</option>
+              <option value="allocation_failed">Allocation failed</option>
             </select>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              aria-label="From date"
+              className="h-9 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] px-3 text-[13px] text-[#17191F]"
+            />
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              aria-label="To date"
+              className="h-9 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] px-3 text-[13px] text-[#17191F]"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+                className="flex-1 h-9 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] hover:bg-[#F1F3F7] text-[13px] font-semibold text-[#17191F]"
+              >
+                {sortOrder === 'desc' ? 'Newest' : 'Oldest'}
+              </button>
+              <button
+                type="button"
+                onClick={handleExportLeads}
+                className="inline-flex items-center gap-1 h-9 px-3 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] hover:bg-[#F1F3F7] text-[13px] font-semibold text-[#17191F]"
+              >
+                <Download className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                CSV
+              </button>
+            </div>
           </div>
 
           <div className="rounded-lg border border-[#E7E9EF] bg-[#FFFFFF] overflow-x-auto">
@@ -384,10 +616,11 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
                   <th className="py-2.5 px-4">City</th>
                   <th className="py-2.5 px-4">Status</th>
                   <th className="py-2.5 px-4">Providers / Reason</th>
+                  <th className="py-2.5 px-4 text-right">Details</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E7E9EF]">
-                {filteredLeads.map((lead) => (
+                {pagedLeads.map((lead) => (
                   <tr key={lead.id} className="hover:bg-[#F7F8FA]">
                     <td className="py-3 px-4 font-semibold text-[#17191F]">{lead.customerName}</td>
                     <td className="py-3 px-4 tabular-nums text-[#687386]">{lead.normalizedMobile}</td>
@@ -407,17 +640,71 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
                         ? lead.assignedProviderIds.join(', ')
                         : lead.allocationReason || 'Awaiting allocation'}
                     </td>
+                    <td className="py-3 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLead(selectedLead?.id === lead.id ? null : lead)}
+                        className="h-7 px-2.5 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] hover:bg-[#F1F3F7] text-xs font-semibold text-[#17191F]"
+                      >
+                        {selectedLead?.id === lead.id ? 'Hide' : 'View'}
+                      </button>
+                    </td>
                   </tr>
                 ))}
-                {filteredLeads.length === 0 && (
+                {pagedLeads.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-8 px-4 text-center text-[#687386]">
+                    <td colSpan={7} className="py-8 px-4 text-center text-[#687386]">
                       No leads found matching current filters.
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
+          </div>
+
+          {selectedLead && (
+            <div className="rounded-lg border border-[#E7E9EF] bg-[#FFFFFF] p-5 text-[13px]">
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <h2 className="font-display text-base font-semibold text-[#17191F]">Lead {selectedLead.id}</h2>
+                <button type="button" onClick={() => setSelectedLead(null)} className="text-xs font-semibold text-[#687386] hover:text-[#17191F]">Close</button>
+              </div>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[#687386]">
+                <div><dt className="text-[11px] uppercase tracking-[0.04em]">Customer</dt><dd className="text-[#17191F] font-medium">{selectedLead.customerName}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-[0.04em]">Mobile</dt><dd className="text-[#17191F] tabular-nums">{selectedLead.normalizedMobile}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-[0.04em]">City</dt><dd className="text-[#17191F]">{selectedLead.city}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-[0.04em]">Service</dt><dd className="text-[#17191F]">{selectedLead.serviceId}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-[0.04em]">Status</dt><dd className="text-[#17191F]">{selectedLead.status} · {selectedLead.allocationStatus}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-[0.04em]">Assigned providers</dt><dd className="text-[#17191F]">{selectedLead.assignedProviderIds.join(', ') || 'None'}</dd></div>
+                <div className="sm:col-span-2"><dt className="text-[11px] uppercase tracking-[0.04em]">Requirement</dt><dd className="text-[#17191F]">{selectedLead.description}</dd></div>
+                {selectedLead.allocationReason && (
+                  <div className="sm:col-span-2"><dt className="text-[11px] uppercase tracking-[0.04em]">Allocation reason</dt><dd className="text-[#D99A2B]">{selectedLead.allocationReason}</dd></div>
+                )}
+              </dl>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3 text-[13px] text-[#687386]">
+            <span className="tabular-nums">
+              {filteredLeads.length} lead(s) · page {safePage} of {pageCount}
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setLeadPage((p) => Math.max(1, p - 1))}
+                className="h-8 px-3 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] hover:bg-[#F1F3F7] text-xs font-semibold text-[#17191F] disabled:opacity-50"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={safePage >= pageCount}
+                onClick={() => setLeadPage((p) => Math.min(pageCount, p + 1))}
+                className="h-8 px-3 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] hover:bg-[#F1F3F7] text-xs font-semibold text-[#17191F] disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -431,8 +718,9 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
                 <th className="py-2.5 px-4">Services</th>
                 <th className="py-2.5 px-4">Cities</th>
                 <th className="py-2.5 px-4">Quota</th>
+                <th className="py-2.5 px-4">Subscription</th>
                 <th className="py-2.5 px-4">Status</th>
-                <th className="py-2.5 px-4 text-right">Action</th>
+                <th className="py-2.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E7E9EF]">
@@ -440,29 +728,104 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
                 const quota = quotaMap.get(provider.id);
                 const used = quota?.leadsReceived ?? 0;
                 return (
-                  <tr key={provider.id} className="hover:bg-[#F7F8FA]">
+                  <tr key={provider.id} className="hover:bg-[#F7F8FA] align-top">
                     <td className="py-3 px-4 font-semibold text-[#17191F]">{provider.businessName}</td>
                     <td className="py-3 px-4 text-[#687386]">{provider.serviceIds.join(', ')}</td>
                     <td className="py-3 px-4 text-[#687386]">{provider.cities.join(', ')}</td>
                     <td className="py-3 px-4 tabular-nums font-medium text-[#17191F]">
                       {used}/{provider.monthlyQuota}
                     </td>
+                    <td className="py-3 px-4 text-[#687386]">
+                      <div>{provider.subscriptionStatus}</div>
+                      <div className="text-[11px] text-[#929AAA]">
+                        {provider.subscriptionExpiresAt
+                          ? `Expires ${provider.subscriptionExpiresAt.toDate().toLocaleDateString()}`
+                          : 'No expiry'}
+                      </div>
+                    </td>
                     <td className="py-3 px-4 text-xs font-semibold text-[#687386]">
                       {provider.isActive ? 'Active' : 'Inactive'} · {provider.verificationStatus}
                     </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void handleToggleProvider(provider)}
-                        className="h-8 px-3 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] hover:bg-[#F1F3F7] text-xs font-semibold text-[#17191F]"
-                      >
-                        {provider.isActive ? 'Deactivate' : 'Activate'}
-                      </button>
+                    <td className="py-3 px-4">
+                      <div className="flex flex-col items-end gap-2">
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleToggleProvider(provider)}
+                            className="h-8 px-3 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] hover:bg-[#F1F3F7] text-xs font-semibold text-[#17191F] disabled:opacity-60"
+                          >
+                            {provider.isActive ? 'Deactivate' : 'Activate'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleExtendSubscription(provider.id)}
+                            className="h-8 px-3 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] hover:bg-[#F1F3F7] text-xs font-semibold text-[#17191F] disabled:opacity-60"
+                          >
+                            +30 days
+                          </button>
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            type="email"
+                            value={linkEmails[provider.id] ?? ''}
+                            onChange={(e) =>
+                              setLinkEmails((prev) => ({ ...prev, [provider.id]: e.target.value }))
+                            }
+                            placeholder="owner@email.com"
+                            className="h-8 w-40 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] px-2 text-xs text-[#17191F]"
+                          />
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleLinkProvider(provider.id)}
+                            className="h-8 px-3 rounded-md bg-[#5558E8] hover:bg-[#4548CF] text-xs font-semibold text-[#FFFFFF] disabled:opacity-60"
+                          >
+                            Link
+                          </button>
+                        </div>
+                      </div>
                     </td>
                   </tr>
                 );
               })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {tab === 'payments' && (
+        <div className="mt-6 rounded-lg border border-[#E7E9EF] bg-[#FFFFFF] overflow-x-auto">
+          <table className="w-full text-left border-collapse text-[13px]">
+            <thead>
+              <tr className="bg-[#F7F8FA] border-b border-[#E7E9EF] text-[11px] uppercase tracking-[0.04em] text-[#687386]">
+                <th className="py-2.5 px-4">Payment</th>
+                <th className="py-2.5 px-4">Provider</th>
+                <th className="py-2.5 px-4">Amount</th>
+                <th className="py-2.5 px-4">Status</th>
+                <th className="py-2.5 px-4">Reference</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E7E9EF]">
+              {payments.map((payment) => (
+                <tr key={payment.id} className="hover:bg-[#F7F8FA]">
+                  <td className="py-3 px-4 font-mono text-xs text-[#17191F]">{payment.id}</td>
+                  <td className="py-3 px-4 text-[#687386]">{payment.providerId}</td>
+                  <td className="py-3 px-4 tabular-nums text-[#17191F]">
+                    {payment.currency} {payment.amount}
+                  </td>
+                  <td className="py-3 px-4 text-xs font-semibold text-[#687386]">{payment.status}</td>
+                  <td className="py-3 px-4 font-mono text-xs text-[#929AAA]">{payment.externalReference}</td>
+                </tr>
+              ))}
+              {payments.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-8 px-4 text-center text-[#687386]">
+                    No payments recorded yet.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -495,7 +858,7 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
                       className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-[#E7E9EF] bg-[#FFFFFF] hover:bg-[#F1F3F7] text-xs font-semibold text-[#17191F]"
                     >
                       <RefreshCw className="w-3.5 h-3.5 text-[#687386]" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Retry</span>
+                      <span>Queue retry</span>
                     </button>
                   </td>
                 </tr>
@@ -555,7 +918,8 @@ export function AdminConsole({ initialTab = 'overview' }: AdminConsoleProps) {
               Subscription & Webhook Security Probes
             </h2>
             <p className="text-[13px] text-[#687386] mb-4">
-              Verifies Express API validation and raw-body HMAC-SHA256 rejection on invalid signatures.
+              Verifies authenticated subscription intent creation and raw-body HMAC-SHA256 rejection
+              on invalid signatures.
             </p>
             <div className="flex flex-wrap gap-2.5">
               <button

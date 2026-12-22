@@ -2,63 +2,63 @@
 
 **Date:** 2026-12-22
 **Role:** Independent verification pass
-**Verdict:** Agent 1's core conclusions are confirmed with corrections. **NO-GO.**
+**Verdict:** Core claims independently confirmed. **NO-GO pending external verification.**
 
 ---
 
-## 1. How This Verification Was Performed
+## 1. Method
 
-A genuinely separate AI agent process could not be launched in this environment. Per the audit instructions, this is stated explicitly rather than pretending one was used. The independent pass was instead performed with **different tools and strategies** from Agent 1's primary evidence, and every important PASS claim was challenged:
+A separate AI agent process could not be launched in this environment, so this is a separately documented independent pass using different strategies, not a second agent. It did not trust Agent 1's PASS claims:
 
-1. **Independent cryptographic implementation:** HMAC webhook behavior was re-verified with PowerShell/.NET `HMACSHA256` instead of the Node harness, including a valid signature, an exact replay, a tampered body with the old signature, and a wrong secret.
-2. **Repeated emulator runs:** the full Firestore emulator suite was executed multiple times (pre-fix and post-fix) rather than trusting a single run. This is what exposed the concurrency flakiness.
-3. **Fresh-process API re-runs:** the API harness was re-executed against a newly started server to eliminate in-memory state from earlier runs.
-4. **Browser re-runs:** the Playwright suite was re-run after each UI fix, with viewport-specific assertions corrected.
-5. **Adversarial source review:** rules, transaction code, server endpoints, and all PASS assertions were reviewed for tests that could pass without proving the requirement.
+1. **Different crypto implementation:** HMAC webhooks were re-checked with PowerShell/.NET `HMACSHA256` (valid signature → 200; exact replay → duplicate; tampered body → 401; wrong secret → 401).
+2. **Repeated emulator runs:** the Firestore suites were executed multiple times. This exposed the original concurrency flakiness.
+3. **Fresh-process runs:** the API/server suites were re-run against newly started server processes, eliminating in-memory state.
+4. **Adversarial review of harness semantics:** PASS assertions that actually reproduced a defect were re-classified.
+5. **Independent evidence checks:** database counts were compared with assignment totals and quota documents, and production fail-fast was verified by starting the server without a webhook secret.
 
-## 2. PASS Claims Challenged
+## 2. PASS Claims Challenged and Resolved
 
 | Claim | Challenge | Resolution |
 |---|---|---|
-| "20 concurrent submissions pass" (initial emulator run) | Re-ran the same workload; 15/20 transactions were rejected with `FAILED_PRECONDITION` and only 5 leads were created | **Agent 1's initial PASS was not supported.** The failure is nondeterministic. A retry wrapper was added; two subsequent runs (20 and 50 concurrent) passed. Final verdict: PASS only after the fix, with residual risk noted. |
-| "Valid HMAC webhook accepted" (WH-6 FAIL in the second API run) | The event ID had already been consumed by the previous harness process, so the FAIL was a test artifact, not a product defect | Re-ran in a fresh process: accepted. Separately proved that a replay **after restart** is processed again, which is a real defect. |
-| "SSE anonymous access" (RT-4 harness PASS) | The harness assertion checked that a leak occurred; PASS therefore meant the defect was reproduced | Requirement-level verdict: **FAIL** (SSE is unauthenticated). The harness status is not a requirements PASS. |
-| "SSE PII leak" (RT-5 harness PASS initially) | Same semantics: PASS meant the mobile number was observed in the broadcast | Requirement-level verdict: **FAIL**, then fixed to a hashed reference and re-verified as PASS. |
-| "Re-seed preserves quota" (DB-B7) | The first harness PASS asserted that the bypass existed | Requirement-level verdict was **FAIL**; after the fix the harness asserts correct behavior and passes. |
-| "Public lead stays pending" (DB-A15 PASS) | The assertion verifies a defect rather than a requirement | Requirement-level verdict: **NOT IMPLEMENTED** (automatic distribution). |
-| "Desktop nav at 768px" (UI-N768 FAIL after the nav fix) | The assertion assumed a `md` breakpoint | The nav intentionally moved to `lg`; at 768px the hamburger menu was verified instead. Test assertion invalid, not a product defect. |
+| "20 concurrent allocations pass" (initial) | Independent run rejected 15/20 transactions | **Not supported pre-fix.** Retry/backoff and per-service serialization added; 20 and 50 concurrent now pass repeatedly. |
+| "Valid HMAC webhook accepted" (one run FAILed) | Event ID had been consumed by a prior harness process | Test artifact, not a product bug. Re-run in a fresh process passed. Replay after restart is a real defect and was fixed with durable event storage. |
+| SSE anonymous access (harness PASS) | The assertion checked that a leak occurred | Requirement verdict was **FAIL**; SSE now requires an ID token and events are role-scoped. |
+| SSE PII (harness PASS) | PASS meant the mobile number was observed | Requirement verdict was **FAIL**; payload now carries only a hashed reference. |
+| Re-seed preserves quota (DB-B7 PASS) | The first assertion verified the bypass existed | Requirement verdict was **FAIL**; fixed and regression-tested. |
+| Public lead stays pending (DB-A15 PASS) | The assertion verified a defect | Requirement verdict was **NOT IMPLEMENTED**; automatic allocation was implemented and verified. |
+| Desktop nav at 768px (FAIL after fix) | Assertion assumed a `md` breakpoint | Invalid assertion; the breakpoint is now `lg` and the mobile menu was verified at 768px. |
 
-## 3. Disagreements With Agent 1
+## 3. Independent Findings
 
-| Topic | Agent 1 (initial) | Agent 2 | Final Determination |
+- The concurrency defect was real and nondeterministic; a single green run was not sufficient evidence.
+- Firestore transactions must complete all reads before writes. This was found independently in three server paths (allocation, payment processing, replacement). All were re-ordered and re-tested.
+- The per-service allocation lock removes write contention within one server instance; multi-instance deployments still rely on transaction retries (tested).
+- Webhook idempotency is now durable: replay after a server restart returns `duplicate`.
+- A signed webhook for an unknown payment is rejected with 404; provider/amount mismatches are rejected with 400.
+- SMTP failure is recorded with `lastError`; a later retry delivers successfully.
+- Provider direct writes to assignments are denied by rules; status changes are server-mediated, and optional rejection creates a replacement assignment.
+- Production startup now fails closed when `PAYMENT_WEBHOOK_SECRET` is missing.
+
+## 4. Disagreements With Agent 1
+
+| Topic | Agent 1 (initial) | Agent 2 | Final |
 |---|---|---|---|
-| Concurrency safety | PASS on one run | FAIL on an independent run | FAIL pre-fix; PASS post-fix (retry added), verified twice |
-| Webhook idempotency | In-process duplicate handling works | Restart replay is processed again | PASS in-process, **FAIL durable** |
-| SSE privacy | Comment claims no PII broadcast | Mobile number was inside `leadId` | **FAIL** confirmed; fixed |
-| 768px layout | Overflow defect | Confirmed, then fixed; nav assertion corrected | PASS after fix |
-| Quota reset | Seed may reset counters | Confirmed quota bypass | **FAIL** confirmed; fixed |
+| Concurrency | PASS on one run | FAIL on an independent run | PASS only after fix; verified twice |
+| Webhook idempotency | In-process duplicate handling | Restart replay processed again | Fixed with durable events |
+| SSE privacy/auth | Comment claimed no PII broadcast | Mobile number was broadcast to anonymous listeners | Fixed |
+| Quota reset on seed | Not flagged | Confirmed bypass | Fixed |
+| Admin statistics | Displayed from `limit(50)` | Not reliable totals | Replaced with aggregate metrics |
 
-## 4. Tests Independently Repeated
+## 5. Unresolved (BLOCKED)
 
-- HMAC-SHA256 verification with a second crypto implementation: valid → `200 processed`; replay → `200 duplicate`; tampered body → `401`; wrong secret → `401`.
-- Webhook replay across a server restart: second delivery of the same `eventId` → `200 processed` (not duplicate).
-- Full emulator suite: seeding, rotation sequence, duplicate prevention, quota cap, 20/50 concurrency, 18 rules tests.
-- Playwright at 8 viewports, mobile menu, validation, and route gates.
-- API burst workloads of 1/10/20/50/100 simultaneous requests.
-
-## 5. Additional Findings From This Pass
-
-- The concurrency PASS was evidence of flakiness, not safety; the retry fix is necessary and was independently verified.
-- The SSE event payload contained the customer mobile number and was delivered to unauthenticated clients.
-- The `RBAC` rules are sound in the tested cases, but real Google OAuth sessions, session expiry, and cookie flags remain unverified (BLOCKED).
-- Provider owner linking has no UI, so even a correct provider portal cannot be provisioned through the product itself.
-- The admin overview statistics are computed from at most 50 documents, so they are not reliable totals.
+- Real Google OAuth sign-in for admin/provider, session expiry, and cookie flags.
+- Authenticated multi-session browser real-time behavior.
+- Live deployment, Firestore rules deployment to a real project, and backup/recovery verification.
+- External payment gateway integration.
+- Production SMTP credential delivery.
 
 ## 6. Final Verification Verdict
 
-- Allocation rules, mandatory providers, rotation, quota enforcement, duplicate prevention, and Firestore rules: **independently confirmed**.
-- Concurrency: **confirmed safe only after the retry fix**; the original claim was unsupported.
-- Payment activation, durable idempotency, notification delivery, automatic public allocation: **not implemented**, independently confirmed.
-- Overall: **NO-GO.** The evidence supports a functional core allocation prototype, not a production-ready platform.
+All executed claims are independently confirmed against the final code: allocation, mandatory rules, rotation, quota, duplicate prevention, rules isolation, durable payments/idempotency, subscription activation and expiry, provider linking, SMTP notifications with retry, SSE authentication/scoping, rate limiting, and 20/50 concurrency.
 
-Disagreements that could not be fully resolved (real OAuth sessions, payment gateway behavior, multi-session real-time) are recorded as **BLOCKED** in `PROWIDER_TEST_CASES.csv` rather than being converted into PASS.
+The remaining BLOCKED/NOT IMPLEMENTED/UNVERIFIED items are external-resource or requirement-deviation items, not hidden failures. The application layer is release-candidate; overall production status remains **NO-GO** until those items are verified.

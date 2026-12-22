@@ -8,7 +8,7 @@ import { fileURLToPath } from 'url';
 import { z } from 'zod';
 import { allocateLeadById, expireSubscriptions, reconcilePendingLeads } from './server/allocation.ts';
 import { authenticateRequest, getRequestUser, requireAdmin, requireUser } from './server/auth.ts';
-import { adminInitError, isAdminConfigured } from './server/firebaseAdmin.ts';
+import { adminDb, adminInitError, isAdminConfigured } from './server/firebaseAdmin.ts';
 import { processNotificationQueue, smtpConfigured } from './server/notifications.ts';
 import {
   extendSubscription,
@@ -580,6 +580,21 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 async function start() {
+  if (IS_PROD) {
+    if (!isAdminConfigured || !adminDb) {
+      logJson('error', 'production_preflight_failed', { message: 'Firebase Admin SDK is not configured.' });
+      process.exit(1);
+    }
+    try {
+      await adminDb.collection('services').limit(1).get();
+    } catch (error) {
+      logJson('error', 'production_preflight_failed', {
+        message: `Firestore connectivity check failed: ${error instanceof Error ? error.message : String(error)}`,
+      });
+      process.exit(1);
+    }
+  }
+
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -629,7 +644,16 @@ async function start() {
   process.on('SIGINT', shutdown);
 }
 
-start().catch((err) => {
-  logJson('error', 'server_boot_failed', { message: err instanceof Error ? err.message : String(err) });
-  process.exit(1);
-});
+// Exported for serverless platforms (Vercel) that invoke the Express app
+// directly instead of running a long-lived listener.
+export { app };
+
+if (!process.env.VERCEL) {
+  start().catch((err) => {
+    logJson('error', 'server_boot_failed', {
+      message: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack?.slice(0, 2000) : undefined,
+    });
+    process.exit(1);
+  });
+}

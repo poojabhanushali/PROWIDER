@@ -19,6 +19,30 @@ interface RequestServiceSectionProps {
   onServiceChange: (serviceId: ServiceId) => void;
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () =>
+        reject(
+          new Error(
+            'The request timed out before the server confirmed it. Check your connection and try again.'
+          )
+        ),
+      ms
+    );
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
 interface SubmissionReceipt {
   leadId: string;
   status: 'allocated' | 'pending_allocation' | 'submitted';
@@ -102,13 +126,16 @@ export function RequestServiceSection({
           normalizedMobile: data.normalizedMobile,
         });
       } else {
-        const res = await submitPublicLead({
-          customerName: data.customerName,
-          normalizedMobile: data.normalizedMobile,
-          city: data.city,
-          serviceId: data.serviceId,
-          description: data.description,
-        });
+        const res = await withTimeout(
+          submitPublicLead({
+            customerName: data.customerName,
+            normalizedMobile: data.normalizedMobile,
+            city: data.city,
+            serviceId: data.serviceId,
+            description: data.description,
+          }),
+          8000
+        );
 
         if (res.duplicate) {
           setError(

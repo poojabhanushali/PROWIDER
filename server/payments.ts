@@ -117,6 +117,10 @@ export async function processPaymentSuccess(payload: PaymentWebhookPayload): Pro
       return { duplicate: true };
     }
 
+    const period = currentPeriod();
+    const quotaRef = adminDb!.collection('monthlyQuotas').doc(`${payload.providerId}_${period}`);
+    const quotaSnap = await tx.get(quotaRef);
+
     tx.update(paymentRef, {
       status: 'succeeded',
       updatedAt: FieldValue.serverTimestamp(),
@@ -128,9 +132,6 @@ export async function processPaymentSuccess(payload: PaymentWebhookPayload): Pro
       updatedAt: FieldValue.serverTimestamp(),
     });
 
-    const period = currentPeriod();
-    const quotaRef = adminDb!.collection('monthlyQuotas').doc(`${payload.providerId}_${period}`);
-    const quotaSnap = await tx.get(quotaRef);
     tx.set(quotaRef, {
       id: `${payload.providerId}_${period}`,
       providerId: payload.providerId,

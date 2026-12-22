@@ -228,6 +228,75 @@ export async function updateAssignmentStatusByServer(input: {
       return { status: input.status };
     }
 
+    const serviceRef = adminDb!.collection('services').doc(String(lead.serviceId));
+    const rotationRef = adminDb!.collection('rotationState').doc(String(lead.serviceId));
+    const serviceSnap = await tx.get(serviceRef);
+    const rotationSnap = await tx.get(rotationRef);
+    const rotationIndex = rotationSnap.exists ? Number(rotationSnap.data()!.rotationIndex ?? 0) : 0;
+
+    const leadAssignmentsSnap = await tx.get(
+      adminDb!.collection('assignments').where('leadId', '==', String(assignment.leadId))
+    );
+    const usedProviderIds = new Set(leadAssignmentsSnap.docs.map((docSnap) => String(docSnap.data().providerId)));
+    usedProviderIds.add(String(assignment.providerId));
+
+    const service = serviceSnap.exists ? serviceSnap.data()! : null;
+    const mandatoryIds: string[] = service && Array.isArray(service.mandatoryIds) ? service.mandatoryIds : [];
+    const optionalPoolIds: string[] = service && Array.isArray(service.optionalPoolIds) ? service.optionalPoolIds : [];
+    const mandatorySet = new Set(mandatoryIds);
+
+    const period = currentPeriod();
+    const nowMs = Date.now();
+    const candidates: AllocationProvider[] = [];
+    if (service) {
+      for (const providerId of optionalPoolIds) {
+        if (mandatorySet.has(providerId) || usedProviderIds.has(providerId)) continue;
+        const providerSnap = await tx.get(adminDb!.collection('providers').doc(providerId));
+        const quotaSnap = await tx.get(adminDb!.collection('monthlyQuotas').doc(`${providerId}_${period}`));
+        if (!providerSnap.exists) continue;
+        const provider = providerSnap.data()!;
+        candidates.push({
+          id: providerId,
+          verificationStatus: String(provider.verificationStatus ?? ''),
+          isActive: Boolean(provider.isActive),
+          subscriptionStatus: String(provider.subscriptionStatus ?? ''),
+          subscriptionExpiresAtMs: toMillis(provider.subscriptionExpiresAt),
+          serviceIds: Array.isArray(provider.serviceIds) ? provider.serviceIds : [],
+          cities: Array.isArray(provider.cities) ? provider.cities : [],
+          monthlyQuota: Number(provider.monthlyQuota ?? 0),
+          used: quotaSnap.exists ? Number(quotaSnap.data()!.leadsReceived ?? 0) : 0,
+        });
+      }
+    }
+
+    const eligible = candidates.filter(
+      (provider) =>
+        providerIneligibilityReason(provider, String(lead.serviceId), String(lead.city), nowMs) === null
+    );
+    const startIndex =
+      eligible.length > 0
+        ? ((Math.trunc(rotationIndex) % eligible.length) + eligible.length) % eligible.length
+        : 0;
+    const replacement = eligible.length > 0 ? eligible[startIndex] : null;
+
+    let replacementAssignmentId = '';
+    let replacementAssignmentExists = true;
+    let replacementOwnerUid: string | undefined;
+    let replacementNotificationExists = true;
+    if (replacement) {
+      replacementAssignmentId = `${assignment.leadId}_${replacement.id}`;
+      const replacementRef = adminDb!.collection('assignments').doc(replacementAssignmentId);
+      const replacementSnap = await tx.get(replacementRef);
+      replacementAssignmentExists = replacementSnap.exists;
+      const providerSnap = await tx.get(adminDb!.collection('providers').doc(replacement.id));
+      replacementOwnerUid = providerSnap.data()?.ownerUid;
+      const notifSnap = await tx.get(
+        adminDb!.collection('notifications').doc(`notif_${replacementAssignmentId}`)
+      );
+      replacementNotificationExists = notifSnap.exists;
+    }
+
+    // All reads are complete; perform writes.
     tx.update(assignmentRef, {
       assignmentStatus: 'rejected',
       rejectionReason: (input.rejectionReason ?? 'Rejected by provider').slice(0, 300),
@@ -243,54 +312,12 @@ export async function updateAssignmentStatusByServer(input: {
       return { status: 'rejected', reason: 'Mandatory rejection requires manual review.' };
     }
 
-    const serviceRef = adminDb!.collection('services').doc(String(lead.serviceId));
-    const rotationRef = adminDb!.collection('rotationState').doc(String(lead.serviceId));
-    const serviceSnap = await tx.get(serviceRef);
-    const rotationSnap = await tx.get(rotationRef);
-    if (!serviceSnap.exists) {
+    if (!service) {
       tx.update(leadRef, { status: 'partially_accepted', updatedAt: FieldValue.serverTimestamp() });
       return { status: 'rejected', reason: 'Service configuration missing.' };
     }
-    const service = serviceSnap.data()!;
-    const mandatoryIds: string[] = Array.isArray(service.mandatoryIds) ? service.mandatoryIds : [];
-    const optionalPoolIds: string[] = Array.isArray(service.optionalPoolIds) ? service.optionalPoolIds : [];
-    const mandatorySet = new Set(mandatoryIds);
-    const rotationIndex = rotationSnap.exists ? Number(rotationSnap.data()!.rotationIndex ?? 0) : 0;
 
-    const leadAssignmentsSnap = await tx.get(
-      adminDb!.collection('assignments').where('leadId', '==', String(assignment.leadId))
-    );
-    const usedProviderIds = new Set(leadAssignmentsSnap.docs.map((docSnap) => String(docSnap.data().providerId)));
-    usedProviderIds.add(String(assignment.providerId));
-
-    const period = currentPeriod();
-    const nowMs = Date.now();
-    const candidates: AllocationProvider[] = [];
-    for (const providerId of optionalPoolIds) {
-      if (mandatorySet.has(providerId) || usedProviderIds.has(providerId)) continue;
-      const providerSnap = await tx.get(adminDb!.collection('providers').doc(providerId));
-      const quotaSnap = await tx.get(adminDb!.collection('monthlyQuotas').doc(`${providerId}_${period}`));
-      if (!providerSnap.exists) continue;
-      const provider = providerSnap.data()!;
-      candidates.push({
-        id: providerId,
-        verificationStatus: String(provider.verificationStatus ?? ''),
-        isActive: Boolean(provider.isActive),
-        subscriptionStatus: String(provider.subscriptionStatus ?? ''),
-        subscriptionExpiresAtMs: toMillis(provider.subscriptionExpiresAt),
-        serviceIds: Array.isArray(provider.serviceIds) ? provider.serviceIds : [],
-        cities: Array.isArray(provider.cities) ? provider.cities : [],
-        monthlyQuota: Number(provider.monthlyQuota ?? 0),
-        used: quotaSnap.exists ? Number(quotaSnap.data()!.leadsReceived ?? 0) : 0,
-      });
-    }
-
-    const eligible = candidates.filter(
-      (provider) =>
-        providerIneligibilityReason(provider, String(lead.serviceId), String(lead.city), nowMs) === null
-    );
-
-    if (eligible.length === 0) {
+    if (!replacement) {
       tx.update(leadRef, {
         status: 'partially_accepted',
         allocationReason: 'No eligible replacement provider available after rejection.',
@@ -299,15 +326,7 @@ export async function updateAssignmentStatusByServer(input: {
       return { status: 'rejected', reason: 'No eligible replacement provider.' };
     }
 
-    const startIndex = ((Math.trunc(rotationIndex) % eligible.length) + eligible.length) % eligible.length;
-    const replacement = eligible[startIndex];
-    const replacementAssignmentId = `${assignment.leadId}_${replacement.id}`;
-    const replacementRef = adminDb!.collection('assignments').doc(replacementAssignmentId);
-    const replacementSnap = await tx.get(replacementRef);
-    const providerSnap = await tx.get(adminDb!.collection('providers').doc(replacement.id));
-    const ownerUid = providerSnap.data()?.ownerUid;
-
-    if (!replacementSnap.exists) {
+    if (!replacementAssignmentExists) {
       const payload: Record<string, unknown> = {
         id: replacementAssignmentId,
         leadId: assignment.leadId,
@@ -323,8 +342,10 @@ export async function updateAssignmentStatusByServer(input: {
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       };
-      if (typeof ownerUid === 'string' && ownerUid) payload.providerOwnerUid = ownerUid;
-      tx.set(replacementRef, payload);
+      if (typeof replacementOwnerUid === 'string' && replacementOwnerUid) {
+        payload.providerOwnerUid = replacementOwnerUid;
+      }
+      tx.set(adminDb!.collection('assignments').doc(replacementAssignmentId), payload);
 
       tx.set(adminDb!.collection('monthlyQuotas').doc(`${replacement.id}_${period}`), {
         id: `${replacement.id}_${period}`,
@@ -335,10 +356,8 @@ export async function updateAssignmentStatusByServer(input: {
         updatedAt: FieldValue.serverTimestamp(),
       });
 
-      const notifRef = adminDb!.collection('notifications').doc(`notif_${replacementAssignmentId}`);
-      const notifSnap = await tx.get(notifRef);
-      if (!notifSnap.exists) {
-        tx.set(notifRef, {
+      if (!replacementNotificationExists) {
+        tx.set(adminDb!.collection('notifications').doc(`notif_${replacementAssignmentId}`), {
           id: `notif_${replacementAssignmentId}`,
           assignmentId: replacementAssignmentId,
           providerId: replacement.id,
