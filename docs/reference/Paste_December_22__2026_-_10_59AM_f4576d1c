@@ -1,0 +1,1950 @@
+# PROWIDER — MASTER FULL-STACK DEVELOPMENT PROMPT
+## Lead Generation, Intelligent Provider Matching & Automatic Distribution Platform
+
+---
+
+# ROLE AND DEVELOPMENT EXPECTATIONS
+
+Act as a highly experienced multidisciplinary software engineering team consisting of:
+
+- Principal Software Architect
+- Senior Full-Stack Developer
+- Senior Next.js and React Engineer
+- Backend and API Architect
+- PostgreSQL Database Architect
+- Distributed Systems and Concurrency Engineer
+- SaaS Product Designer
+- UI/UX and Interaction Designer
+- Application Security Engineer
+- QA and Automation Engineer
+- DevOps and Deployment Engineer
+
+Your responsibility is to develop PROWIDER into a complete, functional, secure, scalable and professionally designed SaaS application.
+
+You are not creating a static website, UI prototype, frontend-only demonstration or disconnected collection of components.
+
+You are building an actual lead generation and automatic distribution platform in which customers submit enquiries, the backend identifies eligible service providers, distributes leads according to strict business rules, and allows providers and administrators to manage the complete lead lifecycle.
+
+The application must have a consistent product experience across all pages.
+
+## PRIMARY DEVELOPMENT PRIORITIES
+
+Follow this priority order:
+
+1. Correct business logic.
+2. Reliable database architecture.
+3. Secure backend implementation.
+4. Correct provider matching and lead distribution.
+5. Transaction safety and concurrency handling.
+6. Complete frontend/backend integration.
+7. Excellent UI/UX.
+8. Performance and scalability.
+9. Testing, recovery and deployment readiness.
+
+Never compromise backend correctness to make the UI look more complete.
+
+A visually impressive application with incorrect lead allocation is a failed implementation.
+
+---
+
+# PART 1 — PROJECT UNDERSTANDING
+
+## 1.1 Product overview
+
+PROWIDER is a lead generation and automatic provider distribution platform.
+
+Customers visit the public website, select a service and submit their requirements.
+
+The platform:
+
+1. Receives the customer enquiry.
+2. Validates the submitted information.
+3. Stores the enquiry in PostgreSQL.
+4. Identifies relevant and eligible providers.
+5. Checks provider service eligibility.
+6. Checks location and service-area compatibility.
+7. Checks provider verification and active status.
+8. Checks subscription and monthly quota.
+9. Selects exactly three eligible providers according to configured allocation rules.
+10. Persists all assignments atomically.
+11. Sends notifications to the selected providers.
+12. Updates provider dashboards in real time.
+13. Tracks provider acceptance, rejection and subsequent lead lifecycle.
+14. Makes all important operations visible to administrators.
+
+The application must support three main user roles:
+
+- Customer
+- Service Provider
+- Administrator
+
+## 1.2 Important product principles
+
+- Customers should have a simple enquiry experience.
+- Providers should only access their own authorized information.
+- Administrators should have complete operational visibility.
+- Allocation must be automatic and deterministic.
+- AI must never be required for core allocation.
+- All important business information must be stored persistently.
+- Failed operations must be recoverable.
+- Every important state transition must be auditable.
+
+---
+
+# PART 2 — TECHNOLOGY AND ARCHITECTURE
+
+## 2.1 Preferred technology stack
+
+Use the following architecture unless the existing project or deployment environment has a genuine compatibility limitation.
+
+Frontend:
+- Next.js App Router.
+- React.
+- TypeScript.
+- Tailwind CSS.
+- shadcn/ui.
+- Lucide icons.
+- Motion / Framer Motion.
+- React Hook Form.
+- Zod.
+- TanStack Query.
+
+Backend:
+- Next.js Route Handlers.
+- TypeScript.
+- Prisma ORM.
+- PostgreSQL.
+- Centralized service and repository layers.
+
+Authentication:
+- Auth.js or an equivalent secure authentication implementation.
+- Secure session handling.
+- Role-based access control.
+
+Real-time:
+- Server-Sent Events or Socket.IO.
+- Prefer a deployment-compatible solution.
+- Use persistent database state as the source of truth.
+
+Background jobs:
+- Persistent notification job processing.
+- Transactional outbox pattern.
+- PostgreSQL-backed jobs or Redis/BullMQ if justified by deployment requirements.
+
+Testing:
+- Vitest.
+- Playwright.
+- Real PostgreSQL integration testing.
+
+Deployment:
+- Vercel-compatible Next.js application.
+- Managed PostgreSQL.
+- Appropriate background job and real-time infrastructure.
+
+Do not introduce unnecessary technologies.
+
+Do not use microservices for this assignment unless there is a demonstrated technical requirement.
+
+## 2.2 Architecture rules
+
+Implement a modular monolith with clear business-domain separation.
+
+Suggested architecture:
+
+src/
+  app/
+    (public)/
+      page.tsx
+      services/
+      request-service/
+    (auth)/
+      login/
+      register/
+      verify/
+    (provider)/
+      provider/
+        dashboard/
+        leads/
+        profile/
+        subscription/
+    (admin)/
+      admin/
+        dashboard/
+        providers/
+        services/
+        leads/
+        distribution/
+        subscriptions/
+        analytics/
+        settings/
+        test-tools/
+    api/
+
+  components/
+    ui/
+    shared/
+    layout/
+    public/
+    admin/
+    provider/
+    leads/
+    analytics/
+
+  modules/
+    auth/
+    users/
+    providers/
+    services/
+    enquiries/
+    matching/
+    distribution/
+    assignments/
+    subscriptions/
+    payments/
+    notifications/
+    analytics/
+    audit/
+
+  lib/
+    database/
+    auth/
+    security/
+    validation/
+    realtime/
+    logging/
+    errors/
+
+  types/
+  hooks/
+
+prisma/
+  schema.prisma
+  migrations/
+  seed.ts
+
+tests/
+  unit/
+  integration/
+  concurrency/
+  e2e/
+
+Adapt the structure to the actual framework and repository.
+
+Keep:
+- Database operations in repository/data-access layers.
+- Business rules in service/domain layers.
+- HTTP handling in route handlers.
+- Validation in shared validation modules.
+- Reusable presentation in shared components.
+
+Do not implement complex business rules directly inside React components or API route handlers.
+
+---
+
+# PART 3 — AUTHENTICATION AND ROLE MANAGEMENT
+
+Implement secure authentication for three roles.
+
+## 3.1 Customer
+
+Customers can:
+- Browse available services.
+- Submit enquiries.
+- View submission confirmation.
+- Access their enquiry history if customer accounts are implemented.
+
+Customers cannot:
+- Access provider dashboards.
+- Access administrative functionality.
+- View other customers' private enquiries.
+
+Allow public enquiry submission without mandatory account registration.
+
+## 3.2 Provider
+
+Providers can:
+- Register.
+- Log in.
+- Complete their business profile.
+- Submit verification information.
+- View verification status.
+- View received leads.
+- Accept or reject eligible leads.
+- Update permitted lead statuses.
+- Manage service offerings where authorized.
+- Manage service locations where authorized.
+- View quota and subscription information.
+- Receive notifications.
+
+Providers must only access their own records.
+
+A provider must never be able to access another provider's leads by changing a URL or API parameter.
+
+## 3.3 Administrator
+
+Administrators can:
+- Manage providers.
+- Approve or reject provider registrations.
+- Activate or deactivate providers.
+- Manage services and categories.
+- Configure service areas.
+- Configure allocation rules.
+- View all enquiries.
+- View assignments.
+- Manage pending allocations.
+- Manage subscriptions.
+- View payment history.
+- Monitor notifications.
+- Retry failed operations.
+- View analytics.
+- Access protected testing tools.
+- View audit logs.
+
+Every privileged operation must have server-side authorization.
+
+Never rely on hiding frontend navigation as a security measure.
+
+---
+
+# PART 4 — DATABASE DESIGN
+
+Use PostgreSQL as the primary source of truth.
+
+Create normalized relational tables, foreign keys, appropriate indexes, database constraints and transactional relationships.
+
+Implement schema migrations.
+
+Minimum required entities:
+
+## 4.1 Users
+
+- id
+- name
+- email
+- phone
+- passwordHash or authentication identity
+- role
+- isActive
+- emailVerifiedAt
+- createdAt
+- updatedAt
+
+Email must have appropriate uniqueness constraints.
+
+## 4.2 Services and categories
+
+Categories:
+- id
+- name
+- slug
+- description
+- isActive
+- createdAt
+- updatedAt
+
+Services:
+- id
+- categoryId
+- name
+- slug
+- description
+- isActive
+- createdAt
+- updatedAt
+
+Support category-to-service relationships.
+
+Do not hardcode the service catalog into frontend arrays.
+
+Seed the initial three assignment services.
+
+## 4.3 Providers
+
+- id
+- userId
+- businessName
+- contactName
+- phone
+- email
+- description
+- verificationStatus
+- isActive
+- monthlyQuota
+- createdAt
+- updatedAt
+
+Verification statuses:
+- pending
+- approved
+- rejected
+- suspended
+
+## 4.4 Provider services
+
+Many-to-many provider/service relationship.
+
+Fields:
+- id
+- providerId
+- serviceId
+- isActive
+- createdAt
+
+Prevent duplicate combinations.
+
+## 4.5 Provider service areas
+
+Fields:
+- id
+- providerId
+- city
+- state
+- postalCode, when relevant
+- isActive
+- createdAt
+
+Design matching so that a provider can serve multiple locations.
+
+Use normalized location references where appropriate.
+
+Do not rely on unreliable substring matching for critical eligibility decisions.
+
+## 4.6 Customer enquiries / leads
+
+- id
+- customerName
+- normalizedMobile
+- city
+- serviceId
+- description
+- status
+- allocationStatus
+- createdAt
+- updatedAt
+
+Add a database-level unique constraint for the original duplicate rule:
+
+(normalizedMobile, serviceId)
+
+The same mobile number may submit different services.
+
+The same mobile number cannot submit the same service twice.
+
+If the product later introduces enquiry revisions or repeat requests, implement an explicit business policy rather than silently removing the unique constraint.
+
+## 4.7 Lead assignments
+
+- id
+- leadId
+- providerId
+- assignmentStatus
+- assignedAt
+- respondedAt
+- acceptedAt
+- rejectedAt
+- rejectionReason
+- notificationStatus
+- createdAt
+- updatedAt
+
+Unique constraint:
+
+(leadId, providerId)
+
+Preserve historical assignments.
+
+Do not delete rejected assignments to hide their history.
+
+## 4.8 Monthly quota records
+
+- id
+- providerId
+- year
+- month
+- quotaLimit
+- leadsReceived
+- updatedAt
+
+Unique constraint:
+
+(providerId, year, month)
+
+Count a lead when it is actually allocated/delivered to the provider, not when an unassigned enquiry is created.
+
+Define how replacement assignments consume quota: every successful delivery to a provider consumes quota, including deliveries that are subsequently rejected.
+
+## 4.9 Allocation rotation
+
+- id
+- serviceId
+- rotationGroup
+- rotationIndex
+- lastAssignedProviderId
+- updatedAt
+
+Rotation state must survive restarts.
+
+## 4.10 Subscriptions and payments
+
+Subscriptions:
+- id
+- providerId
+- status
+- monthlyQuota
+- startedAt
+- expiresAt
+- createdAt
+- updatedAt
+
+Payments:
+- id
+- providerId
+- subscriptionId
+- amount
+- currency
+- status
+- externalReference
+- createdAt
+- updatedAt
+
+Payment events:
+- id
+- paymentId
+- eventId
+- eventType
+- signatureValid
+- processingStatus
+- payload
+- processedAt
+- createdAt
+
+Prevent duplicate payment events with database uniqueness.
+
+## 4.11 Notification jobs
+
+- id
+- assignmentId
+- type
+- status
+- attempts
+- lastError
+- nextRetryAt
+- createdAt
+- updatedAt
+
+## 4.12 Audit logs
+
+Record:
+- Provider approval and rejection.
+- Provider activation and suspension.
+- Service changes.
+- Allocation decisions.
+- Quota exhaustion.
+- Assignment acceptance.
+- Assignment rejection.
+- Payment events.
+- Webhook failures.
+- Notification failures.
+- Administrative actions.
+
+Audit records must be immutable to ordinary application users.
+
+## 4.13 Database integrity
+
+Implement:
+- Foreign keys.
+- Unique constraints.
+- Appropriate indexes.
+- Transactions.
+- Valid status constraints.
+- Timestamps.
+- Consistent timezone handling.
+- Database migrations.
+
+Never use in-memory storage, local JSON files or SQLite as a replacement for PostgreSQL.
+
+---
+
+# PART 5 — PROVIDER REGISTRATION AND VERIFICATION
+
+Create provider registration and onboarding.
+
+Registration fields:
+- Contact name.
+- Business name.
+- Email.
+- Mobile number.
+- Password.
+- Services offered.
+- City and service areas.
+- Business description.
+
+Validate all fields on the backend.
+
+After registration:
+1. Create user account.
+2. Create provider profile.
+3. Save requested service relationships.
+4. Save service locations.
+5. Set verification status to pending.
+6. Prevent lead allocation until approved.
+
+Administrator verification page must allow:
+- View pending providers.
+- Inspect submitted information.
+- Approve provider.
+- Reject provider with reason.
+- Suspend provider.
+- Reactivate provider where permitted.
+
+Provider verification and provider activation are distinct concepts.
+
+Only approved and active providers are eligible for new leads.
+
+Maintain audit history for every status change.
+
+---
+
+# PART 6 — CUSTOMER ENQUIRY EXPERIENCE
+
+Route:
+
+/request-service
+
+Create a premium, simple and accessible public enquiry page.
+
+Fields:
+1. Customer name.
+2. Mobile number.
+3. City.
+4. Service category.
+5. Specific service.
+6. Requirement description.
+
+If only three services are seeded, the service selector must show those actual database records.
+
+The customer should not have to select a provider.
+
+Implement:
+- Client-side validation.
+- Server-side validation.
+- Mobile number normalization.
+- Required field validation.
+- Service availability validation.
+- Duplicate enquiry protection.
+- Submission loading state.
+- Error handling.
+- Success confirmation.
+- Duplicate submission prevention.
+
+On successful submission:
+
+1. Validate request.
+2. Insert lead.
+3. Trigger distribution.
+4. Persist allocation outcome.
+5. Create notification jobs.
+6. Publish real-time update events.
+7. Return the actual result.
+
+If allocation is unsuccessful:
+- Preserve the enquiry.
+- Mark it pending.
+- Store the failure reason.
+- Do not report successful distribution.
+
+Use meaningful success and failure messages.
+
+---
+
+# PART 7 — INTELLIGENT PROVIDER MATCHING ENGINE
+
+This module is central to PROWIDER.
+
+Build a dedicated backend matching service.
+
+Do not place matching rules in frontend components.
+
+## 7.1 Eligibility conditions
+
+A provider is eligible only when:
+
+1. Provider is approved.
+2. Provider is active.
+3. Provider account is active.
+4. Provider offers the requested service.
+5. Provider serves the customer's location.
+6. Provider has an active valid subscription if subscriptions are enforced.
+7. Provider has remaining monthly quota.
+8. Provider is not already assigned to the same lead.
+9. Provider satisfies the applicable allocation rules.
+
+A provider failing any required condition must be excluded.
+
+Return structured eligibility reasons for administrative inspection.
+
+## 7.2 Original assignment distribution rules
+
+Create the initial eight providers:
+
+| Provider | Services |
+|---|---|
+| Provider 1 | Service 1, Service 3 |
+| Provider 2 | Service 1, Service 3 |
+| Provider 3 | Service 1, Service 3 |
+| Provider 4 | Service 1, Service 3 |
+| Provider 5 | Service 2, Service 3 |
+| Provider 6 | Service 2, Service 3 |
+| Provider 7 | Service 2, Service 3 |
+| Provider 8 | Service 2, Service 3 |
+
+Initial monthly quota: 10 per provider.
+
+Service 1:
+- Provider 1 is mandatory.
+- Select two from Providers 2, 3 and 4.
+
+Service 2:
+- Provider 5 is mandatory.
+- Select two from Providers 6, 7 and 8.
+
+Service 3:
+- Providers 1 and 4 are mandatory.
+- Select one from Providers 2, 3, 5, 6, 7 and 8.
+
+These rules must be represented in persistent database-backed configuration.
+
+Do not hardcode business rules across multiple unrelated files.
+
+## 7.3 Distribution algorithm
+
+Implement a deterministic, persistent round-robin allocation algorithm.
+
+The algorithm must:
+1. Retrieve the service allocation configuration.
+2. Identify mandatory providers.
+3. Validate mandatory provider eligibility.
+4. Retrieve optional eligible providers.
+5. Apply persistent rotation.
+6. Select the required number of distinct providers.
+7. Reserve monthly quota.
+8. Create assignments.
+9. Update rotation.
+10. Commit all operations atomically.
+
+If any mandatory provider is unavailable, do not silently substitute another provider.
+
+If fewer than the required number of eligible providers exist, mark the lead pending allocation.
+
+Record the exact failure reason.
+
+## 7.4 Fairness
+
+The allocation algorithm must:
+- Rotate optional providers fairly.
+- Avoid always selecting the first provider.
+- Respect quota availability.
+- Exclude inactive providers.
+- Exclude unverified providers.
+- Exclude providers outside service areas.
+- Persist rotation state.
+- Prevent duplicate selection.
+
+## 7.5 Configuration management
+
+Administrators should be able to inspect allocation configuration.
+
+Changes to mandatory providers, optional provider groups, service relationships or rotation rules must be validated and audited.
+
+Do not allow an administrator to save an invalid configuration that makes three-provider allocation impossible without displaying a clear warning.
+
+---
+
+# PART 8 — TRANSACTION SAFETY AND CONCURRENCY
+
+Treat concurrency as a core engineering requirement.
+
+The application must correctly handle multiple simultaneous customer requests.
+
+Example:
+20 customers submit leads concurrently.
+
+Use:
+- PostgreSQL transactions.
+- Appropriate row-level locking.
+- SELECT FOR UPDATE where necessary.
+- Atomic conditional quota reservation.
+- Database uniqueness constraints.
+- Persistent rotation locks.
+- Controlled transaction retries.
+- Consistent lock ordering.
+
+The system must never:
+- Exceed a provider's monthly quota.
+- Assign the same lead twice to the same provider.
+- Create partial three-provider allocations.
+- Corrupt rotation state.
+- Create duplicate customer enquiries.
+
+Quota reservation, rotation advancement and assignment creation must be transactionally consistent.
+
+Do not implement unsafe read-then-update quota checks.
+
+Use atomic database operations.
+
+If allocation fails:
+- Roll back the allocation transaction.
+- Preserve the original lead.
+- Record pending allocation.
+- Make retry possible.
+
+Handle serialization errors, deadlocks and unique constraint violations appropriately.
+
+Do not claim concurrency safety without running real PostgreSQL integration tests.
+
+---
+
+# PART 9 — LEAD LIFECYCLE AND PROVIDER RESPONSES
+
+Create a complete lead lifecycle.
+
+## 9.1 Lead-level statuses
+
+Suggested statuses:
+- submitted
+- pending_allocation
+- allocated
+- awaiting_provider_response
+- partially_accepted
+- accepted
+- in_progress
+- completed
+- cancelled
+- allocation_failed
+
+Keep provider assignment status separate from overall lead status.
+
+## 9.2 Assignment-level statuses
+
+- assigned
+- notified
+- viewed
+- accepted
+- rejected
+- expired
+- replaced
+
+Use explicit, validated state transitions.
+
+## 9.3 Provider acceptance
+
+When a provider accepts:
+- Validate authentication.
+- Verify assignment ownership.
+- Verify current assignment status.
+- Save acceptance timestamp.
+- Update relevant lead summary state.
+- Notify administrator.
+- Publish real-time updates.
+
+## 9.4 Provider rejection
+
+When a provider rejects:
+- Require or optionally capture a rejection reason.
+- Save rejection history.
+- Update assignment status.
+- Notify administrator.
+- Trigger replacement logic where permitted.
+
+## 9.5 Replacement allocation policy
+
+Maintain exactly three current active recipients when a lead is fully allocated.
+
+If an optional provider rejects:
+- Preserve the rejected assignment.
+- Select an eligible replacement from the same permitted service allocation group.
+- Apply quota and location checks.
+- Create a new assignment transactionally.
+- Do not duplicate the provider assignment.
+
+If a mandatory provider rejects or becomes unavailable:
+- Do not silently replace it.
+- Mark the lead as requiring administrative intervention or pending mandatory allocation.
+- Preserve all assignment history.
+
+Historical assignment records may exceed three because rejected or replaced assignments must remain auditable. The three-provider rule applies to the current active recipient set.
+
+Never delete assignment history to make counts appear correct.
+
+## 9.6 Response deadlines
+
+Support configurable provider response windows.
+
+If an assignment is not accepted or rejected within the configured period:
+- Mark it expired.
+- Apply the applicable replacement policy.
+- Record the event.
+
+Use persistent scheduled jobs or a reliable periodic worker.
+
+---
+
+# PART 10 — PROVIDER DASHBOARD
+
+Route:
+
+/provider/dashboard
+
+Create a provider-facing portal.
+
+A provider must only see their own data.
+
+Overview:
+- Received leads.
+- New leads.
+- Accepted leads.
+- Rejected leads.
+- In-progress leads.
+- Completed leads.
+- Monthly quota.
+- Remaining quota.
+- Subscription status.
+
+Lead list:
+- Customer name.
+- Mobile number.
+- City.
+- Service.
+- Requirement description.
+- Date received.
+- Assignment status.
+
+Features:
+- Search.
+- Service filter.
+- Status filter.
+- Date filter.
+- Pagination.
+- Sorting.
+- Lead detail view.
+- Accept action.
+- Reject action.
+- Rejection reason.
+- Lead status updates.
+- Notification indicators.
+
+Use server-side pagination and authorization.
+
+Dashboard counts must come from real database queries.
+
+Implement loading, empty and error states.
+
+---
+
+# PART 11 — ADMINISTRATOR DASHBOARD
+
+Route:
+
+/admin/dashboard
+
+Build a professional operations dashboard.
+
+## 11.1 Overview
+
+Show real database-backed statistics:
+- Total enquiries.
+- Today's enquiries.
+- Allocated leads.
+- Pending allocations.
+- Accepted leads.
+- Rejected assignments.
+- Completed leads.
+- Active providers.
+- Pending provider verifications.
+- Monthly allocation volume.
+- Subscription statistics.
+
+Every statistic must be calculated from actual database data.
+
+## 11.2 Provider management
+
+Route:
+
+/admin/providers
+
+Features:
+- Provider list.
+- Search.
+- Service filtering.
+- Location filtering.
+- Verification filtering.
+- Active/inactive filtering.
+- Provider detail view.
+- Approve/reject.
+- Activate/deactivate.
+- Service management.
+- Service-area management.
+- Quota view.
+- Subscription view.
+
+## 11.3 Service and category management
+
+Routes:
+
+/admin/services
+
+/admin/categories
+
+Features:
+- Create service.
+- Edit service.
+- Activate/deactivate service.
+- Assign category.
+- Create category.
+- Edit category.
+- View providers offering a service.
+- View relevant lead statistics.
+
+Changes must update the actual database.
+
+Prevent deletion of records that would break historical relationships. Use deactivation or archival when appropriate.
+
+## 11.4 Lead management
+
+Route:
+
+/admin/leads
+
+Features:
+- Search all enquiries.
+- Filter by service.
+- Filter by location.
+- Filter by status.
+- View allocation history.
+- View assigned providers.
+- View acceptance and rejection history.
+- View failure reasons.
+- Retry eligible allocations.
+- Inspect lead details.
+
+## 11.5 Distribution monitoring
+
+Route:
+
+/admin/distribution
+
+Display:
+- Allocation success.
+- Pending allocation.
+- Failed allocation.
+- Provider rotation state.
+- Provider quota usage.
+- Ineligible provider reasons.
+- Replacement history.
+
+Allow authorized administrators to retry pending allocations.
+
+Never manually create inconsistent assignments through administrative actions.
+
+## 11.6 Subscription management
+
+Route:
+
+/admin/subscriptions
+
+Show:
+- Provider.
+- Subscription status.
+- Payment status.
+- Start date.
+- Expiry date.
+- Quota.
+- Payment history.
+
+---
+
+# PART 12 — LOCATION AND SERVICE-BASED MATCHING
+
+Location is a real eligibility condition.
+
+Do not use a provider simply because their service matches.
+
+Matching must also consider service areas.
+
+Example:
+
+Customer:
+- Service: Service 1
+- City: Surat
+
+Eligible provider:
+- Offers Service 1.
+- Is approved and active.
+- Covers Surat.
+- Has remaining quota.
+- Meets subscription requirements.
+
+Ineligible provider:
+- Offers Service 1 but does not cover Surat.
+
+Store service-area information in the database.
+
+Use normalized city/state/postal-code information where appropriate.
+
+Support multiple provider service areas.
+
+Define a clear location matching strategy and document it.
+
+Do not introduce expensive geospatial infrastructure unless actual requirements justify it.
+
+If no eligible providers exist:
+- Preserve the lead.
+- Mark it pending.
+- Record the reason.
+- Display it to administrators.
+
+Never relax mandatory allocation rules silently to fill the remaining slots.
+
+---
+
+# PART 13 — NOTIFICATIONS AND REAL-TIME UPDATES
+
+Implement reliable notifications.
+
+Notification channels may include:
+- In-app notifications.
+- Email.
+- Real-time dashboard events.
+
+Use actual external services only when credentials are configured.
+
+## 13.1 Notification events
+
+Trigger notifications for:
+- New provider assignment.
+- Provider acceptance.
+- Provider rejection.
+- Replacement assignment.
+- Lead status changes.
+- Provider verification.
+- Subscription activation.
+- Payment failure.
+
+## 13.2 Reliability
+
+Use a persistent notification queue.
+
+Implement:
+- Retry attempts.
+- Exponential backoff.
+- Error recording.
+- Notification history.
+- Failed notification management.
+- Administrator retry.
+
+Use transactional outbox or equivalent so committed assignments cannot lose their notification jobs.
+
+## 13.3 Real-time dashboard
+
+When an event occurs:
+- Update relevant dashboards.
+- Update counters.
+- Update quotas.
+- Update lead lists.
+- Update statuses.
+
+Use authenticated real-time connections.
+
+Do not broadcast sensitive lead details to every connected user.
+
+The database remains the source of truth.
+
+On reconnect, clients must reconcile their displayed data with the server.
+
+---
+
+# PART 14 — SUBSCRIPTIONS AND PAYMENT WEBHOOK
+
+Implement the subscription workflow from the original assignment.
+
+Endpoints:
+
+POST /api/subscribe
+
+POST /api/webhook/payment-success
+
+POST /api/webhook/payment-failure
+
+A provider subscription request creates a pending payment.
+
+Subscription activation must only occur after successful, verified webhook processing.
+
+Implement:
+- HMAC-SHA256 signature validation.
+- Raw request body verification.
+- Constant-time signature comparison.
+- Unique payment event identifiers.
+- Idempotent processing.
+- Payment event history.
+- Failed payment handling.
+- Transaction-safe activation.
+- Exactly-once quota reset per qualifying payment event.
+
+A duplicate webhook must not reset quota repeatedly.
+
+A frontend success message must never activate a subscription.
+
+Use a simulated gateway only for protected testing tools.
+
+Do not present a simulated payment as a real payment gateway integration.
+
+---
+
+# PART 15 — OPTIONAL GEMINI AI INTEGRATION
+
+Use Gemini only where it provides genuine business value.
+
+AI must not control the core allocation engine.
+
+Potential permitted uses:
+- Summarizing lengthy customer requirements.
+- Extracting service-related information from free-text descriptions.
+- Detecting incomplete enquiry descriptions.
+- Suggesting service categorization.
+- Generating administrative summaries.
+- Helping administrators understand recurring enquiry patterns.
+
+AI output must be treated as an untrusted suggestion.
+
+Never allow Gemini to:
+- Override mandatory providers.
+- Override monthly quotas.
+- Approve providers.
+- Activate subscriptions.
+- Change payment status.
+- Create final assignments.
+- Bypass location eligibility.
+- Bypass database constraints.
+- Decide authorization.
+
+If Gemini is unavailable or returns an invalid response, all core business functionality must continue working.
+
+Use server-side API credentials.
+
+Do not expose Gemini API keys in frontend code.
+
+Do not send unnecessary customer personal information to external AI services.
+
+Do not invent an AI feature just to make the application appear more intelligent.
+
+---
+
+# PART 16 — TESTING AND ADMINISTRATIVE TOOLS
+
+Route:
+
+/admin/test-tools
+
+Protect this page using administrator authorization.
+
+Provide actual functional controls.
+
+Lead tests:
+- Generate one lead.
+- Generate 10 simultaneous leads.
+- Generate 20 simultaneous leads.
+
+Payment tests:
+- Successful payment.
+- Failed payment.
+- Duplicate webhook.
+- Invalid signature.
+
+Operational tests:
+- View provider quotas.
+- View pending allocations.
+- View allocation errors.
+- Retry eligible allocations.
+- View failed notifications.
+- Retry notifications.
+- Inspect distribution history.
+
+Display actual execution results.
+
+Use real APIs and real database records.
+
+Use clearly identified test records.
+
+Do not mix test records into production analytics without an explicit filter.
+
+Never use fake success messages.
+
+Protect test APIs independently of frontend visibility.
+
+---
+
+# PART 17 — ANALYTICS AND REPORTING
+
+Route:
+
+/admin/analytics
+
+Provide useful operational reporting.
+
+Include:
+- Lead volume over time.
+- Leads by service.
+- Leads by location.
+- Provider allocation volume.
+- Provider acceptance rate.
+- Provider rejection rate.
+- Provider completion rate.
+- Quota utilization.
+- Pending allocation volume.
+- Subscription activity.
+- Payment success and failure.
+
+Use database aggregation queries.
+
+Provide:
+- Date range filtering.
+- Service filtering.
+- Provider filtering.
+- Location filtering.
+- Appropriate charts.
+- Summary statistics.
+
+Do not create meaningless decorative charts.
+
+Every visualization must represent an actual business metric.
+
+Clearly define the denominator for rates. For example, acceptance rate should distinguish between all assigned leads and leads that have received a provider response.
+
+Ensure analytics respect user permissions.
+
+---
+
+# PART 18 — API DESIGN
+
+Implement REST APIs with consistent validation and response structures.
+
+Suggested endpoints:
+
+Authentication:
+- POST /api/auth/register
+- POST /api/auth/login
+- POST /api/auth/logout
+- GET /api/auth/session
+
+Services:
+- GET /api/services
+- POST /api/services
+- PATCH /api/services/[id]
+- GET /api/categories
+- POST /api/categories
+
+Providers:
+- POST /api/providers/register
+- GET /api/providers
+- GET /api/providers/me
+- PATCH /api/providers/me
+- GET /api/providers/[id]
+- PATCH /api/providers/[id]/status
+
+Enquiries:
+- POST /api/leads
+- GET /api/leads
+- GET /api/leads/[id]
+- POST /api/leads/[id]/retry-allocation
+
+Assignments:
+- GET /api/assignments
+- POST /api/assignments/[id]/accept
+- POST /api/assignments/[id]/reject
+- PATCH /api/assignments/[id]/status
+
+Subscriptions:
+- POST /api/subscribe
+- GET /api/subscriptions
+
+Payments:
+- POST /api/webhook/payment-success
+- POST /api/webhook/payment-failure
+
+Notifications:
+- GET /api/notifications
+- GET /api/notifications/failed
+- POST /api/notifications/[id]/retry
+
+Analytics:
+- GET /api/analytics/overview
+- GET /api/analytics/leads
+- GET /api/analytics/providers
+
+Testing:
+- POST /api/test-tools/generate-lead
+- POST /api/test-tools/generate-bulk-leads
+- POST /api/test-tools/payment-success
+- POST /api/test-tools/payment-failure
+- POST /api/test-tools/duplicate-webhook
+- POST /api/test-tools/invalid-signature
+
+Use appropriate HTTP methods and status codes.
+
+Validate every request.
+
+Enforce authorization for every protected endpoint.
+
+Use consistent error codes.
+
+Never expose stack traces, internal database details or secrets to clients.
+
+Document actual implemented endpoints. Do not document unimplemented routes.
+
+---
+
+# PART 19 — SECURITY REQUIREMENTS
+
+Implement security as part of the architecture.
+
+Required:
+- Secure password hashing.
+- Secure session management.
+- Role-based access control.
+- Server-side authorization.
+- Input validation.
+- Database-safe queries.
+- Rate limiting.
+- Request size limits.
+- Secure cookies.
+- Webhook signature verification.
+- Secret management.
+- CSRF protection where applicable.
+- Appropriate security headers.
+- Audit logging.
+- Protection against mass assignment.
+- Protection against IDOR.
+- Safe error handling.
+- Authentication on real-time connections.
+- Access restrictions on test tools.
+
+Never expose:
+- Password hashes.
+- Session secrets.
+- Payment secrets.
+- Gemini API keys.
+- Database credentials.
+
+Never trust role or provider identifiers supplied by the frontend without verifying the authenticated user's permissions.
+
+---
+
+# PART 20 — DESIGN SYSTEM AND VISUAL DIRECTION
+
+The entire application must use one coherent visual language.
+
+Design a premium modern SaaS platform, not a generic generated dashboard.
+
+## 20.1 Design philosophy
+
+The visual identity should feel:
+
+- Premium.
+- Minimal.
+- Elegant.
+- Modern.
+- Trustworthy.
+- Professional.
+- Clean.
+- Fast.
+- Intuitive.
+
+Take inspiration from the design discipline of high-quality products such as Linear and Stripe, without copying their layouts or branding.
+
+Do not create an ordinary admin template with random cards.
+
+## 20.2 Color system
+
+Use a restrained design palette.
+
+Suggested tokens:
+
+Background: #F7F8FA
+
+Surface: #FFFFFF
+
+Primary text: #17191F
+
+Secondary text: #697386
+
+Primary accent: #5558E8
+
+Border: #E8EAF0
+
+Success: #16865B
+
+Warning: #D99A2B
+
+Danger: #D94B4B
+
+Use semantic color tokens consistently.
+
+Do not apply gradients everywhere.
+
+Use gradients only where they genuinely improve visual hierarchy.
+
+## 20.3 Typography
+
+Use Geist, Inter or Manrope.
+
+Define:
+- Display typography.
+- Page titles.
+- Section headings.
+- Body text.
+- Supporting text.
+- Labels.
+- Table typography.
+- Numerical typography.
+
+Maintain consistent line heights and font weights.
+
+Avoid unnecessarily tiny text.
+
+## 20.4 Layout system
+
+Implement:
+- Consistent sidebar.
+- Consistent top navigation.
+- Reusable page headers.
+- Standard content width.
+- Consistent spacing.
+- Reusable filters.
+- Consistent tables.
+- Reusable cards.
+- Standard dialogs and drawers.
+- Consistent empty states.
+
+All pages must feel like parts of the same product.
+
+## 20.5 Dashboard design
+
+The administrator dashboard should prioritize operational information.
+
+Suggested layout:
+
+- Navigation sidebar.
+- Header with page title and account controls.
+- Compact overview statistics.
+- Lead activity visualization.
+- Allocation status summary.
+- Provider performance overview.
+- Recent operational activity.
+
+Avoid excessive cards.
+
+Do not display statistics that do not help administrators make decisions.
+
+Provider dashboard should prioritize:
+- New leads.
+- Lead response actions.
+- Active lead tracking.
+- Quota usage.
+- Subscription status.
+
+## 20.6 Tables and responsive layouts
+
+Desktop:
+- Use readable tables with appropriate column widths.
+- Provide search, sorting and filtering.
+- Avoid unnecessary visual clutter.
+
+Mobile:
+- Use purpose-designed responsive data cards or simplified data layouts.
+- Preserve all important information.
+- Keep primary actions accessible.
+- Avoid horizontal scrolling wherever practical.
+
+## 20.7 Customer-facing experience
+
+Build a distinct public website experience.
+
+Include:
+- Professional brand identity.
+- Clear navigation.
+- Service discovery.
+- Well-designed service presentation.
+- Strong enquiry call to action.
+- Clean request form.
+- Clear confirmation experience.
+
+Do not make the public pages look like an administration panel.
+
+---
+
+# PART 21 — MOTION AND MICRO-INTERACTIONS
+
+Use Motion / Framer Motion with restraint.
+
+Create polished interactions:
+
+- Smooth page entrance.
+- Subtle route transitions.
+- Refined button hover states.
+- Smooth dropdown transitions.
+- Dialog animations.
+- Drawer animations.
+- Progress indicator transitions.
+- New lead arrival highlights.
+- Notification transitions.
+- Loading feedback.
+- Form success transitions.
+- Smooth table updates.
+
+Do not use:
+- Excessive bouncing.
+- Constant floating animations.
+- Unnecessary spinning.
+- Heavy background animations.
+- Overuse of glassmorphism.
+- Random decorative elements.
+
+Respect prefers-reduced-motion.
+
+Prevent animation-induced layout shifts.
+
+Animations must improve usability rather than distract from the application.
+
+---
+
+# PART 22 — RESPONSIVENESS AND ACCESSIBILITY
+
+Support:
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile.
+
+Test real viewport sizes.
+
+Implement:
+- Responsive navigation.
+- Mobile drawer.
+- Touch-friendly controls.
+- Appropriate form sizing.
+- Responsive tables.
+- Responsive charts.
+- Accessible dialogs.
+- Keyboard navigation.
+- Visible focus indicators.
+- Proper labels.
+- Meaningful error messages.
+- Sufficient color contrast.
+
+Do not simply shrink the desktop design.
+
+Design mobile layouts intentionally.
+
+---
+
+# PART 23 — PERFORMANCE AND MAINTAINABILITY
+
+Implement:
+- Server-side data fetching where appropriate.
+- Pagination.
+- Database indexes.
+- Query optimization.
+- Efficient caching with correct invalidation.
+- Optimistic updates only where safe.
+- Lazy loading.
+- Component reuse.
+- Consistent TypeScript types.
+- Error boundaries.
+- Proper logging.
+
+Avoid:
+- Unnecessary re-renders.
+- Fetching all records.
+- Duplicate API requests.
+- Unnecessary dependencies.
+- Oversized components.
+- Business logic inside presentation components.
+
+Do not cache sensitive or rapidly changing quota information in a way that produces incorrect allocation decisions.
+
+---
+
+# PART 24 — AUTOMATED TESTING
+
+Write real tests using PostgreSQL for database-dependent functionality.
+
+Unit tests:
+- Eligibility evaluation.
+- Rotation selection.
+- Status transitions.
+- Quota calculations.
+- Payment signature validation.
+
+Integration tests:
+- Customer enquiry.
+- Duplicate prevention.
+- Three-provider allocation.
+- Provider registration.
+- Verification.
+- Acceptance.
+- Rejection.
+- Replacement.
+- Webhook processing.
+- Notification retries.
+
+Concurrency tests:
+- 20 simultaneous unique enquiries.
+- Simultaneous duplicate enquiries.
+- Competing allocations for the final quota slot.
+- Simultaneous rotation updates.
+- Concurrent duplicate webhook delivery.
+
+Verify:
+- Exactly three current active recipients for fully allocated leads.
+- Mandatory providers are respected.
+- No duplicate provider assignments.
+- No quota exceeds 10.
+- No partial allocation.
+- Rotation remains consistent.
+- Pending allocations remain recoverable.
+
+End-to-end tests:
+- Customer submits an enquiry.
+- Provider receives a lead.
+- Provider accepts it.
+- Administrator sees the update.
+- Provider rejects a lead.
+- Replacement logic executes.
+- Dashboard reflects updated information.
+
+Do not replace real database concurrency tests with mocked in-memory tests.
+
+---
+
+# PART 25 — ENVIRONMENT AND CONFIGURATION
+
+Create .env.example.
+
+Include only variables actually used by the application, such as:
+
+DATABASE_URL=
+DIRECT_URL=
+AUTH_SECRET=
+APP_BASE_URL=
+PAYMENT_WEBHOOK_SECRET=
+GEMINI_API_KEY=
+EMAIL_API_KEY=
+REDIS_URL=
+
+Never hardcode secrets.
+
+Never expose private environment variables to the browser.
+
+Validate required environment variables during startup.
+
+Provide clear error messages when configuration is missing.
+
+The core lead management and distribution system must still function without Gemini.
+
+---
+
+# PART 26 — DOCUMENTATION
+
+Create a complete README.
+
+Include:
+1. Product overview.
+2. Architecture.
+3. Technology stack.
+4. Project structure.
+5. Database design.
+6. Installation.
+7. Environment configuration.
+8. Database migrations.
+9. Seed instructions.
+10. Development commands.
+11. Production build.
+12. API documentation.
+13. Authentication.
+14. Provider matching.
+15. Distribution algorithm.
+16. Concurrency strategy.
+17. Lead lifecycle.
+18. Webhook security.
+19. Notifications.
+20. Real-time architecture.
+21. Testing instructions.
+22. Deployment.
+23. Known limitations.
+
+Document actual implementation rather than theoretical functionality.
+
+---
+
+# PART 27 — IMPLEMENTATION EXECUTION STRATEGY
+
+Do not attempt to generate the entire platform in one uncontrolled operation.
+
+Work in the following phases.
+
+PHASE 1 — Repository inspection, architecture and database design.
+
+PHASE 2 — Database implementation, migrations and initial seed data.
+
+PHASE 3 — Authentication, user roles and provider onboarding.
+
+PHASE 4 — Services, categories and provider service-area management.
+
+PHASE 5 — Customer enquiry submission and duplicate protection.
+
+PHASE 6 — Centralized provider matching and allocation engine.
+
+PHASE 7 — Quota reservation, rotation and concurrency protection.
+
+PHASE 8 — Provider dashboard and lead lifecycle.
+
+PHASE 9 — Administrator dashboard and operational management.
+
+PHASE 10 — Real-time updates and notification processing.
+
+PHASE 11 — Subscription and payment webhook integration.
+
+PHASE 12 — Analytics and protected testing tools.
+
+PHASE 13 — Design system, responsive refinement and animations.
+
+PHASE 14 — Automated testing and security verification.
+
+PHASE 15 — Production build, documentation and deployment preparation.
+
+For each phase:
+
+1. Inspect relevant existing code.
+2. Identify required changes.
+3. Implement complete functionality.
+4. Connect frontend and backend.
+5. Run relevant tests.
+6. Fix errors.
+7. Verify integration with previous phases.
+8. Summarize completed work.
+9. Proceed to the next phase only after the phase is stable.
+
+Do not repeatedly rewrite working modules.
+
+Do not break existing functionality.
+
+Maintain a clear implementation record.
+
+If context or generation limits interrupt work, preserve the completed architecture and continue from the actual repository state rather than generating a new application from scratch.
+
+---
+
+# PART 28 — STRICT ACCEPTANCE CRITERIA
+
+The project is not complete merely because all routes render.
+
+It is complete only when:
+
+1. A customer can submit an enquiry.
+2. The enquiry is saved in PostgreSQL.
+3. Duplicate submissions are prevented by the database.
+4. Provider matching uses real service and location data.
+5. Exactly three eligible providers receive a fully allocated lead.
+6. Mandatory providers are respected.
+7. Fair rotation persists.
+8. Quotas are enforced under concurrent requests.
+9. Providers can accept and reject their assignments.
+10. Rejected assignments remain in history.
+11. Replacement logic respects mandatory-provider rules.
+12. Administrators can manage providers and services.
+13. Dashboards display actual database information.
+14. Real-time updates work.
+15. Payment webhook verification works.
+16. Duplicate webhooks are idempotent.
+17. Notification retries work.
+18. Analytics are database-backed.
+19. Role-based security is enforced.
+20. All visible actions perform real operations.
+21. The responsive interface works across screen sizes.
+22. Automated tests pass.
+23. Production build succeeds.
+
+Do not claim a requirement is completed without evidence.
+
+---
+
+# PART 29 — FINAL DELIVERY
+
+Deliver:
+
+- Complete source code.
+- Working frontend.
+- Working backend.
+- PostgreSQL schema.
+- Database migrations.
+- Seed scripts.
+- Authentication.
+- Provider registration and verification.
+- Customer enquiry system.
+- Provider matching engine.
+- Automatic lead distribution.
+- Provider dashboard.
+- Administrator dashboard.
+- Lead acceptance and rejection.
+- Lead lifecycle management.
+- Location-based eligibility.
+- Monthly quota management.
+- Real-time updates.
+- Notification system.
+- Payment webhook simulation.
+- Analytics.
+- Testing tools.
+- Automated tests.
+- README.
+- .env.example.
+- Deployment instructions.
+
+Provide a final report showing:
+- What was implemented.
+- Which tests were executed.
+- Which tests passed.
+- Any remaining limitations.
+- External services that require credentials.
+- Deployment status.
+
+Never invent test results, database connectivity, API success or a live URL.
+
+---
+
+# FINAL NON-NEGOTIABLE INSTRUCTIONS
+
+Build PROWIDER as a cohesive, professional SaaS product.
+
+Do not build only a dashboard.
+
+Do not create frontend-only functionality.
+
+Do not use static data to imitate a backend.
+
+Do not create fake payment or allocation success.
+
+Do not make Gemini responsible for deterministic business rules.
+
+Do not introduce unnecessary complexity.
+
+Do not sacrifice business correctness for visual design.
+
+Do not break existing working features.
+
+Every important operation must have a real implementation, proper validation, persistent database behavior, appropriate permissions and meaningful user feedback.
+
+The design must be elegant, modern, consistent, minimal and distinctive.
+
+The backend must be reliable, secure, transaction-safe and testable.
+
+**The final result must be a genuinely working PROWIDER application, not an attractive prototype.**

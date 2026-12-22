@@ -1,0 +1,6 @@
+{
+  "name": "PROWIDER",
+  "description": "PROWIDER receives customer enquiries, validates eligibility by service, location, and quota, and automatically distributes leads to three verified providers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,353 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'pooja4thacc@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'linkedProviderId', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.email is string && data.email.size() > 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['customer', 'provider', 'admin']
+        && (!('linkedProviderId' in data) || (data.linkedProviderId is string && data.linkedProviderId.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll(['id', 'label', 'category', 'description', 'mandatoryIds', 'optionalPoolIds', 'optionalPickCount', 'isActive', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'label', 'category', 'description', 'mandatoryIds', 'optionalPoolIds', 'optionalPickCount', 'isActive', 'updatedAt'])
+        && isValidId(data.id)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 500
+        && data.mandatoryIds is list && data.mandatoryIds.size() <= 5 && (data.mandatoryIds.size() == 0 || data.mandatoryIds[0] is string)
+        && data.optionalPoolIds is list && data.optionalPoolIds.size() <= 20 && (data.optionalPoolIds.size() == 0 || data.optionalPoolIds[0] is string)
+        && data.optionalPickCount is number && data.optionalPickCount >= 0 && data.optionalPickCount <= 5
+        && data.isActive is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProvider(data) {
+      return data.keys().hasAll(['id', 'businessName', 'contactName', 'email', 'serviceIds', 'cities', 'verificationStatus', 'isActive', 'monthlyQuota', 'subscriptionStatus', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'businessName', 'contactName', 'email', 'ownerUid', 'serviceIds', 'cities', 'verificationStatus', 'isActive', 'monthlyQuota', 'subscriptionStatus', 'subscriptionExpiresAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 120
+        && data.contactName is string && data.contactName.size() >= 2 && data.contactName.size() <= 120
+        && data.email is string && data.email.size() > 3 && data.email.size() <= 254
+        && (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() <= 128))
+        && data.serviceIds is list && data.serviceIds.size() <= 10 && (data.serviceIds.size() == 0 || data.serviceIds[0] is string)
+        && data.cities is list && data.cities.size() <= 20 && (data.cities.size() == 0 || data.cities[0] is string)
+        && data.verificationStatus in ['pending', 'approved', 'rejected', 'suspended']
+        && data.isActive is bool
+        && data.monthlyQuota is number && data.monthlyQuota >= 0 && data.monthlyQuota <= 1000
+        && data.subscriptionStatus in ['active', 'pending', 'inactive']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['id', 'customerName', 'normalizedMobile', 'city', 'serviceId', 'description', 'status', 'allocationStatus', 'assignedProviderIds', 'isTestRecord', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'customerName', 'normalizedMobile', 'city', 'serviceId', 'description', 'status', 'allocationStatus', 'allocationReason', 'assignedProviderIds', 'isTestRecord', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id.size() <= 80 && data.id.matches('^[0-9]{10}_[a-zA-Z0-9_\\-]+$')
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+        && data.normalizedMobile is string && data.normalizedMobile.size() == 10 && data.normalizedMobile.matches('^[0-9]{10}$')
+        && data.city in ['Surat', 'Ahmedabad', 'Vadodara', 'Rajkot', 'Mumbai', 'Pune']
+        && data.serviceId in ['service-1', 'service-2', 'service-3']
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 1000
+        && data.status in ['submitted', 'allocated', 'partially_accepted', 'accepted', 'completed', 'cancelled']
+        && data.allocationStatus in ['pending_allocation', 'allocated', 'allocation_failed']
+        && (!('allocationReason' in data) || (data.allocationReason is string && data.allocationReason.size() <= 500))
+        && data.assignedProviderIds is list && data.assignedProviderIds.size() <= 3 && (data.assignedProviderIds.size() == 0 || data.assignedProviderIds[0] is string)
+        && data.isTestRecord is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAssignment(data) {
+      return data.keys().hasAll(['id', 'leadId', 'providerId', 'customerName', 'normalizedMobile', 'city', 'serviceId', 'description', 'roleType', 'assignmentStatus', 'notificationStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'leadId', 'providerId', 'providerOwnerUid', 'customerName', 'normalizedMobile', 'city', 'serviceId', 'description', 'roleType', 'assignmentStatus', 'rejectionReason', 'notificationStatus', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.leadId is string && data.leadId.size() <= 80
+        && data.providerId is string && data.providerId.size() <= 64
+        && (!('providerOwnerUid' in data) || (data.providerOwnerUid is string && data.providerOwnerUid.size() <= 128))
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+        && data.normalizedMobile is string && data.normalizedMobile.size() == 10 && data.normalizedMobile.matches('^[0-9]{10}$')
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 64
+        && data.serviceId in ['service-1', 'service-2', 'service-3']
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 1000
+        && data.roleType in ['mandatory', 'optional', 'replacement']
+        && data.assignmentStatus in ['assigned', 'accepted', 'rejected', 'completed', 'replaced']
+        && (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 300))
+        && data.notificationStatus in ['pending', 'sent', 'failed', 'retried']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuota(data) {
+      return data.keys().hasAll(['id', 'providerId', 'period', 'quotaLimit', 'leadsReceived', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'providerId', 'period', 'quotaLimit', 'leadsReceived', 'updatedAt'])
+        && isValidId(data.id)
+        && data.providerId is string && data.providerId.size() <= 64
+        && data.period is string && data.period.size() == 7 && data.period.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.quotaLimit is number && data.quotaLimit >= 0 && data.quotaLimit <= 1000
+        && data.leadsReceived is number && data.leadsReceived >= 0 && data.leadsReceived <= data.quotaLimit
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRotation(data) {
+      return data.keys().hasAll(['serviceId', 'rotationIndex', 'lastAssignedProviderIds', 'updatedAt'])
+        && data.keys().hasOnly(['serviceId', 'rotationIndex', 'lastAssignedProviderIds', 'updatedAt'])
+        && data.serviceId in ['service-1', 'service-2', 'service-3']
+        && data.rotationIndex is number && data.rotationIndex >= 0
+        && data.lastAssignedProviderIds is list && data.lastAssignedProviderIds.size() <= 3 && (data.lastAssignedProviderIds.size() == 0 || data.lastAssignedProviderIds[0] is string)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['id', 'providerId', 'amount', 'currency', 'status', 'externalReference', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'providerId', 'amount', 'currency', 'status', 'externalReference', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.providerId is string && data.providerId.size() <= 64
+        && data.amount is number && data.amount >= 0 && data.amount <= 1000000
+        && data.currency is string && data.currency.size() == 3
+        && data.status in ['pending', 'succeeded', 'failed']
+        && data.externalReference is string && data.externalReference.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWebhookEvent(data) {
+      return data.keys().hasAll(['eventId', 'paymentId', 'providerId', 'eventType', 'signatureValid', 'processingStatus', 'processedAt'])
+        && data.keys().hasOnly(['eventId', 'paymentId', 'providerId', 'eventType', 'signatureValid', 'processingStatus', 'processedAt'])
+        && isValidId(data.eventId)
+        && data.paymentId is string && data.paymentId.size() <= 128
+        && data.providerId is string && data.providerId.size() <= 64
+        && data.eventType in ['payment.succeeded', 'payment.failed']
+        && data.signatureValid is bool
+        && data.processingStatus in ['processed', 'duplicate', 'rejected']
+        && data.processedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'assignmentId', 'providerId', 'type', 'status', 'attempts', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'assignmentId', 'providerId', 'type', 'status', 'attempts', 'lastError', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.assignmentId is string && data.assignmentId.size() <= 128
+        && data.providerId is string && data.providerId.size() <= 64
+        && data.type in ['lead_assigned', 'lead_accepted', 'lead_rejected', 'subscription_activated']
+        && data.status in ['pending', 'sent', 'failed']
+        && data.attempts is number && data.attempts >= 0 && data.attempts <= 20
+        && (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorUid', 'action', 'entityType', 'entityId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorUid', 'action', 'entityType', 'entityId', 'summary', 'createdAt'])
+        && isValidId(data.id)
+        && data.actorUid is string && data.actorUid.size() > 0 && data.actorUid.size() <= 128
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+        && data.entityType is string && data.entityType.size() >= 2 && data.entityType.size() <= 64
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // Connection probe document (read-only)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isSignedIn() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isVerifiedUser() && request.auth.uid == uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role == 'customer'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isValidUserProfile(incoming()) && (
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'linkedProviderId', 'updatedAt'])) ||
+        (isVerifiedUser() && request.auth.uid == uid && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+      ) && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create: if isValidId(serviceId) && isAdmin() && isValidService(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId) && isAdmin() && isValidService(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'category', 'description', 'mandatoryIds', 'optionalPoolIds', 'optionalPickCount', 'isActive', 'updatedAt'])
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /providers/{providerId} {
+      allow get: if isValidId(providerId) && (isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(providerId) && isAdmin() && isValidProvider(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(providerId) && isAdmin() && isValidProvider(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'contactName', 'email', 'ownerUid', 'serviceIds', 'cities', 'verificationStatus', 'isActive', 'monthlyQuota', 'subscriptionStatus', 'subscriptionExpiresAt', 'updatedAt'])
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+      // Public customer submissions create a deterministic mobile_serviceId doc strictly in pending state.
+      allow create: if isValidId(leadId) && isValidLead(incoming())
+        && incoming().id == leadId
+        && incoming().id == incoming().normalizedMobile + '_' + incoming().serviceId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().status == 'submitted'
+            && incoming().allocationStatus == 'pending_allocation'
+            && incoming().assignedProviderIds.size() == 0
+            && incoming().isTestRecord == false
+          )
+        );
+      allow update: if isValidId(leadId) && isAdmin() && isValidLead(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'allocationStatus', 'allocationReason', 'assignedProviderIds', 'updatedAt'])
+        && incoming().id == existing().id
+        && incoming().normalizedMobile == existing().normalizedMobile
+        && incoming().serviceId == existing().serviceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /assignments/{assignmentId} {
+      allow get: if isValidId(assignmentId) && (isAdmin() || (isVerifiedUser() && existing().providerOwnerUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.providerOwnerUid == request.auth.uid);
+      allow create: if isValidId(assignmentId) && isAdmin() && isValidAssignment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(assignmentId) && isAdmin() && isValidAssignment(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['assignmentStatus', 'rejectionReason', 'notificationStatus', 'updatedAt'])
+        && incoming().id == existing().id
+        && incoming().leadId == existing().leadId
+        && incoming().providerId == existing().providerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /monthlyQuotas/{quotaId} {
+      allow get: if isValidId(quotaId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(quotaId) && isAdmin() && isValidQuota(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(quotaId) && isAdmin() && isValidQuota(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['quotaLimit', 'leadsReceived', 'updatedAt'])
+        && incoming().id == existing().id
+        && incoming().providerId == existing().providerId
+        && incoming().period == existing().period
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /rotationState/{serviceId} {
+      allow get: if isValidId(serviceId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(serviceId) && isAdmin() && isValidRotation(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId) && isAdmin() && isValidRotation(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['rotationIndex', 'lastAssignedProviderIds', 'updatedAt'])
+        && incoming().serviceId == existing().serviceId
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(paymentId) && isAdmin() && isValidPayment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(paymentId) && isAdmin() && isValidPayment(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().id == existing().id
+        && incoming().providerId == existing().providerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /webhookEvents/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isAdmin() && isValidWebhookEvent(incoming()) && incoming().processedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(notificationId) && isAdmin() && isValidNotification(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(notificationId) && isAdmin() && isValidNotification(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'attempts', 'lastError', 'updatedAt'])
+        && incoming().id == existing().id
+        && incoming().assignmentId == existing().assignmentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,1103 @@
+You're right. The previous prompt is heavily focused on backend architecture and functionality, but its UI instructions are too generic. Words like *premium, minimal, elegant and modern* aren't enough to make Google AI Studio produce a genuinely good interface.
+
+It needs much more precise visual direction, layout specifications, responsive behavior, component design, typography, spacing and interaction requirements.
+
+**We should change the approach: design PROWIDER as a real commercial SaaS product first, with a carefully defined visual system, and then enforce that design system across every functional module.**
+
+I recommend a visual direction closer to a combination of Linear, Stripe and modern B2B SaaS products — but with its own identity.
+
+## 1. The new UI direction for PROWIDER
+
+# PROWIDER
+
+A modern lead management and provider distribution platform.
+
+**Admin dashboard**
+
+Compact, structured, information-rich.
+
+**Lead management**
+
+Professional tables and intuitive controls.
+
+**Mobile experience**
+
+Purpose-built mobile layouts.
+
+**Public website**
+
+Distinctive customer-facing experience.
+
+### What needs to change
+
+| Previous UI problem               | New requirement                         |
+| --------------------------------- | --------------------------------------- |
+| Generic dashboard cards           | Purpose-driven dashboard composition    |
+| Too much empty space              | Balanced information density            |
+| Random colors and gradients       | Strict design tokens                    |
+| Desktop layout squeezed on mobile | Separate responsive compositions        |
+| Basic tables                      | Professional data management interfaces |
+| Uninteresting forms               | Carefully designed form experience      |
+| Excessive animations              | Smooth, meaningful micro-interactions   |
+| Inconsistent pages                | One shared design system                |
+
+---
+
+# 2. New strict UI/UX master prompt
+
+**Use this in your existing Google AI Studio project.** It instructs the agent to improve the actual existing interface without rebuilding or damaging the backend.
+
+(UI overhaul prompt) (Responsive-first)
+
+\# PROWIDER — COMPLETE UI/UX REDESIGN AND FRONTEND QUALITY MASTER PROMPT\
+\
+\## ROLE\
+\
+Act as a world-class SaaS product designer, senior UI/UX architect, creative director, frontend engineer and interaction designer.\
+\
+Your task is to transform the existing PROWIDER application into a genuinely professional, premium, visually impressive, production-quality SaaS product.\
+\
+The previous UI implementation is not acceptable if it looks like a generic AI-generated dashboard, basic admin template, unfinished prototype or collection of disconnected pages.\
+\
+You must significantly improve the actual visual quality and usability of the application.\
+\
+IMPORTANT: This is a UI/UX and frontend quality improvement task. Preserve existing backend functionality, database architecture, API contracts, authentication, business rules and working integrations.\
+\
+Do not rebuild working backend modules just to change the UI.\
+\
+Do not remove existing functionality.\
+\
+Do not replace real database data with static sample data.\
+\
+\---\
+\
+\# 1. VISUAL CREATIVE DIRECTION\
+\
+Create a distinctive visual identity for PROWIDER.\
+\
+PROWIDER is a modern B2B lead generation and service provider management SaaS platform.\
+\
+Its design must communicate:\
+\
+\- Professionalism.\
+\- Trust.\
+\- Efficiency.\
+\- Reliability.\
+\- Modern technology.\
+\- Operational clarity.\
+\- Premium product quality.\
+\
+The application should look like a real funded SaaS startup with a mature product design team.\
+\
+Use the visual discipline of Linear, Stripe, Ramp and other high-quality SaaS products as inspiration.\
+\
+Do not directly copy their branding or layouts.\
+\
+Create an original PROWIDER design language.\
+\
+\## Absolutely avoid\
+\
+\- Generic AI dashboard appearance.\
+\- Excessive rounded cards.\
+\- Random gradients.\
+\- Excessive glassmorphism.\
+\- Large decorative circles.\
+\- Oversized headings.\
+\- Unnecessary empty spaces.\
+\- Random colorful icons.\
+\- Emoji-based interface icons.\
+\- Excessive shadows.\
+\- Repeated identical statistic cards.\
+\- Every section inside a separate bordered box.\
+\- Inconsistent button sizes.\
+\- Inconsistent spacing.\
+\- Unnecessary decorative illustrations.\
+\- Fake charts.\
+\- Fake activity feeds.\
+\- Oversized navigation.\
+\- Visually noisy layouts.\
+\
+The interface must feel carefully art-directed.\
+\
+\---\
+\
+\# 2. DESIGN SYSTEM\
+\
+Establish a single reusable design system before modifying individual pages.\
+\
+All pages must use the same design tokens and shared components.\
+\
+\## 2.1 Color palette\
+\
+Use a sophisticated, restrained palette.\
+\
+Primary background:\
+\#F7F8FA\
+\
+Main surface:\
+\#FFFFFF\
+\
+Primary text:\
+\#17191F\
+\
+Secondary text:\
+\#687386\
+\
+Muted text:\
+\#929AAA\
+\
+Primary brand:\
+\#5558E8\
+\
+Primary hover:\
+\#4548CF\
+\
+Border:\
+\#E7E9EF\
+\
+Subtle surface:\
+\#F1F3F7\
+\
+Success:\
+\#16865B\
+\
+Warning:\
+\#D99A2B\
+\
+Danger:\
+\#D94B4B\
+\
+Info:\
+\#3676C8\
+\
+Use colors semantically.\
+\
+Do not use the primary accent everywhere.\
+\
+Use accent colors for important actions and selected states.\
+\
+Use neutral colors for most of the interface.\
+\
+Status colors must remain consistent throughout the application.\
+\
+\## 2.2 Typography\
+\
+Use Geist or Inter.\
+\
+Create a consistent typographic hierarchy.\
+\
+Suggested desktop typography:\
+\
+\- Main page heading: 25–30px.\
+\- Section heading: 16–19px.\
+\- Card heading: 14–16px.\
+\- Body: 13–14px.\
+\- Supporting text: 12–13px.\
+\- Table headers: 11–12px.\
+\- Important numerical values: 24–30px.\
+\
+Do not make all text the same size.\
+\
+Do not use oversized headings for ordinary dashboard pages.\
+\
+Maintain comfortable line height and readability.\
+\
+Use tabular numbers for statistics and financial values.\
+\
+\## 2.3 Spacing system\
+\
+Use a consistent spacing scale.\
+\
+4px, 8px, 12px, 16px, 20px, 24px, 32px and 40px.\
+\
+Avoid arbitrary spacing values.\
+\
+Use consistent page margins and section gaps.\
+\
+\## 2.4 Component styling\
+\
+Buttons:\
+\- Consistent heights.\
+\- Clear primary and secondary variants.\
+\- Restrained border radius.\
+\- Proper disabled states.\
+\- Clear loading states.\
+\- Refined hover and active states.\
+\
+Inputs:\
+\- Consistent height.\
+\- Proper labels.\
+\- Clear focus rings.\
+\- Helpful validation messages.\
+\- Consistent borders.\
+\
+Cards:\
+\- Use cards only when grouping information genuinely improves usability.\
+\- Avoid placing every single item inside a card.\
+\- Use subtle borders.\
+\- Use restrained shadows.\
+\- Maintain consistent internal spacing.\
+\
+Tables:\
+\- Clear headers.\
+\- Good column alignment.\
+\- Consistent row heights.\
+\- Subtle separators.\
+\- Proper hover states.\
+\- Clear status labels.\
+\
+Dialogs:\
+\- Proper hierarchy.\
+\- Clear primary and secondary actions.\
+\- Keyboard accessibility.\
+\- Responsive sizing.\
+\
+Create reusable components instead of styling each page independently.\
+\
+\---\
+\
+\# 3. APPLICATION-WIDE LAYOUT\
+\
+Build a consistent application shell.\
+\
+The authenticated application should have:\
+\
+1\. Sidebar navigation.\
+2\. Top navigation/header.\
+3\. Main content region.\
+4\. Consistent page header.\
+5\. Reusable action areas.\
+6\. Global notifications.\
+7\. Responsive navigation behavior.\
+\
+\## 3.1 Desktop sidebar\
+\
+Recommended width: 248px.\
+\
+The sidebar must contain:\
+\
+\- Prowider brand logo.\
+\- Workspace or role indicator.\
+\- Navigation sections.\
+\- Active navigation state.\
+\- Icons from Lucide.\
+\- Account information at the bottom.\
+\- Collapse behavior if appropriate.\
+\
+Do not make the sidebar unnecessarily wide.\
+\
+Use clear grouping and hierarchy.\
+\
+Suggested admin navigation:\
+\
+OVERVIEW\
+\- Dashboard\
+\
+MANAGEMENT\
+\- Leads\
+\- Providers\
+\- Services\
+\- Categories\
+\
+OPERATIONS\
+\- Distribution\
+\- Subscriptions\
+\- Notifications\
+\
+INSIGHTS\
+\- Analytics\
+\- Reports\
+\
+SYSTEM\
+\- Test Tools\
+\- Settings\
+\
+Only show navigation items the authenticated role is permitted to access.\
+\
+\## 3.2 Top navigation\
+\
+Include:\
+\- Breadcrumbs.\
+\- Current page title or contextual information.\
+\- Search where appropriate.\
+\- Notification control.\
+\- User avatar/menu.\
+\- Relevant page actions.\
+\
+Avoid overcrowding the header.\
+\
+\## 3.3 Content layout\
+\
+Use a consistent content area.\
+\
+Suggested desktop:\
+\- Maximum content width around 1500px.\
+\- Horizontal page padding 28–36px.\
+\- Consistent vertical spacing.\
+\- Responsive grids.\
+\
+Do not stretch narrow forms or tables unnecessarily across huge screens.\
+\
+Do not leave large unused blank areas.\
+\
+\---\
+\
+\# 4. ADMIN DASHBOARD REDESIGN\
+\
+Route:\
+\
+/admin/dashboard\
+\
+This should be one of the strongest pages in the application.\
+\
+Design it as a professional operational command center.\
+\
+\## 4.1 Page header\
+\
+Create:\
+\
+\- Small contextual label: OVERVIEW.\
+\- Page heading: Dashboard.\
+\- Short contextual description.\
+\- Current date or reporting period.\
+\- Relevant action such as Export Report, if implemented.\
+\
+Use a refined layout rather than a giant hero section.\
+\
+\## 4.2 Overview metrics\
+\
+Show only meaningful business metrics:\
+\
+\- Total Leads.\
+\- Pending Allocation.\
+\- Active Providers.\
+\- Accepted Leads.\
+\- Completed Leads.\
+\
+Use a clean horizontal metric layout.\
+\
+Do not make five giant colorful cards.\
+\
+Use compact statistic panels with:\
+\- Small label.\
+\- Important value.\
+\- Optional trend.\
+\- Relevant icon only where useful.\
+\
+Trends must come from real historical data.\
+\
+Do not invent percentage increases.\
+\
+\## 4.3 Main dashboard composition\
+\
+Create a carefully balanced dashboard.\
+\
+Suggested desktop layout:\
+\
+First section:\
+\- Overview metrics.\
+\
+Second section:\
+\- Lead activity chart occupying approximately 65% width.\
+\- Allocation status summary occupying approximately 35%.\
+\
+Third section:\
+\- Recent leads table.\
+\- Provider performance summary.\
+\
+Fourth section:\
+\- Recent operational activity where actual data exists.\
+\
+Use meaningful information hierarchy.\
+\
+The dashboard must be useful to an administrator who wants to understand the platform in a few seconds.\
+\
+\## 4.4 Charts\
+\
+Use Recharts.\
+\
+Use:\
+\- Clean axes.\
+\- Minimal grid lines.\
+\- Refined tooltips.\
+\- Consistent colors.\
+\- Responsive sizing.\
+\- Proper empty states.\
+\
+Charts must use real database data.\
+\
+Avoid decorative chart backgrounds.\
+\
+Do not show charts when there is insufficient data.\
+\
+\---\
+\
+\# 5. LEAD MANAGEMENT INTERFACE\
+\
+Route:\
+\
+/admin/leads\
+\
+This page must feel like a professional CRM.\
+\
+\## 5.1 Page structure\
+\
+Top:\
+\- Page title.\
+\- Short description.\
+\- Total lead count.\
+\- Relevant actions.\
+\
+Below:\
+\- Search bar.\
+\- Service filter.\
+\- Location filter.\
+\- Status filter.\
+\- Date range filter.\
+\
+Then:\
+\- Lead data table.\
+\
+\## 5.2 Lead table\
+\
+Columns:\
+\
+\- Lead ID.\
+\- Customer.\
+\- Mobile.\
+\- Service.\
+\- Location.\
+\- Assigned Providers.\
+\- Lead Status.\
+\- Date.\
+\- Actions.\
+\
+Use compact, readable rows.\
+\
+Customer information should be visually prioritized.\
+\
+Use clear status pills.\
+\
+Do not use excessive colors.\
+\
+\## 5.3 Lead detail experience\
+\
+When a lead is opened, use a polished side drawer or detail page.\
+\
+Show:\
+\
+\- Customer information.\
+\- Requirement description.\
+\- Service.\
+\- Location.\
+\- Current allocation.\
+\- Provider assignments.\
+\- Provider acceptance/rejection.\
+\- Assignment timeline.\
+\- Allocation history.\
+\- Notification history.\
+\- Administrative actions.\
+\
+Use a proper timeline for lifecycle events.\
+\
+Do not display all details in a cluttered modal.\
+\
+\---\
+\
+\# 6. PROVIDER MANAGEMENT INTERFACE\
+\
+Route:\
+\
+/admin/providers\
+\
+Create a premium provider management experience.\
+\
+\## 6.1 Provider listing\
+\
+Include:\
+\- Provider identity.\
+\- Business name.\
+\- Contact.\
+\- Services.\
+\- Service locations.\
+\- Verification status.\
+\- Active status.\
+\- Monthly quota usage.\
+\- Joined date.\
+\- Actions.\
+\
+Provide:\
+\- Search.\
+\- Service filter.\
+\- Location filter.\
+\- Verification filter.\
+\- Status filter.\
+\- Pagination.\
+\
+\## 6.2 Provider presentation\
+\
+Use compact data rows or carefully designed provider cards when appropriate.\
+\
+Do not create huge cards for every provider.\
+\
+Display quota using subtle progress indicators.\
+\
+Use consistent status indicators.\
+\
+\## 6.3 Provider detail\
+\
+Create a complete provider profile page or detail drawer.\
+\
+Include:\
+\- Business information.\
+\- Contact information.\
+\- Services.\
+\- Service areas.\
+\- Verification details.\
+\- Quota usage.\
+\- Subscription.\
+\- Received leads.\
+\- Performance.\
+\- Activity history.\
+\
+Keep information organized into clear sections.\
+\
+\---\
+\
+\# 7. PROVIDER PORTAL REDESIGN\
+\
+Routes:\
+\
+/provider/dashboard\
+\
+/provider/leads\
+\
+/provider/profile\
+\
+/provider/subscription\
+\
+The provider portal should feel like a dedicated product, not a smaller copy of the administrator dashboard.\
+\
+\## 7.1 Provider dashboard\
+\
+Prioritize:\
+\
+\- New leads requiring attention.\
+\- Accepted leads.\
+\- In-progress leads.\
+\- Completed leads.\
+\- Remaining monthly quota.\
+\- Subscription status.\
+\
+Make new leads visually prominent.\
+\
+Do not overwhelm providers with administrative analytics.\
+\
+\## 7.2 Lead management\
+\
+Create a clear lead list.\
+\
+Every lead should show:\
+\
+\- Customer name.\
+\- Service.\
+\- Location.\
+\- Requirement summary.\
+\- Received date.\
+\- Response deadline if applicable.\
+\- Current status.\
+\
+Provide clear Accept and Reject actions.\
+\
+Rejection should use a proper confirmation experience and reason field.\
+\
+\## 7.3 Lead detail\
+\
+Use a clean detail page or responsive side drawer.\
+\
+Prioritize customer requirements and response actions.\
+\
+Avoid exposing unnecessary internal allocation information.\
+\
+\---\
+\
+\# 8. SERVICE AND CATEGORY MANAGEMENT\
+\
+Routes:\
+\
+/admin/services\
+\
+/admin/categories\
+\
+Create a clean management interface.\
+\
+Service table:\
+\- Service name.\
+\- Category.\
+\- Active providers.\
+\- Lead count.\
+\- Status.\
+\- Actions.\
+\
+Category management:\
+\- Category name.\
+\- Description.\
+\- Number of services.\
+\- Status.\
+\- Actions.\
+\
+Use simple creation and editing dialogs.\
+\
+Do not create an unnecessarily complicated CMS.\
+\
+All operations must use actual APIs.\
+\
+\---\
+\
+\# 9. DISTRIBUTION MONITORING\
+\
+Route:\
+\
+/admin/distribution\
+\
+This page should communicate system reliability and allocation status.\
+\
+Create:\
+\- Allocation overview.\
+\- Pending allocation list.\
+\- Successful allocation list.\
+\- Failed allocation list.\
+\- Rotation information.\
+\- Provider quota availability.\
+\
+Use clear operational status indicators.\
+\
+Provide meaningful allocation details.\
+\
+When viewing a failed allocation, show:\
+\- Lead.\
+\- Service.\
+\- Required providers.\
+\- Available providers.\
+\- Failure reason.\
+\- Retry action.\
+\
+Do not display fictional allocation activity.\
+\
+\---\
+\
+\# 10. CUSTOMER-FACING WEBSITE\
+\
+Routes:\
+\
+/\
+&#x20;\
+/services\
+\
+/request-service\
+\
+The public website must have a different visual experience from the admin portal.\
+\
+Create a premium B2B service marketplace identity.\
+\
+\## 10.1 Homepage\
+\
+Create a strong, polished landing page.\
+\
+Structure:\
+\
+1\. Elegant navigation.\
+2\. Strong hero section.\
+3\. Clear value proposition.\
+4\. Service discovery.\
+5\. How Prowider works.\
+6\. Benefits for customers.\
+7\. Benefits for providers.\
+8\. Clear call to action.\
+9\. Professional footer.\
+\
+Avoid generic marketing templates.\
+\
+Do not fill the homepage with unnecessary sections.\
+\
+Use a clear visual hierarchy.\
+\
+\## 10.2 Service discovery\
+\
+Create a well-organized service browsing experience.\
+\
+Use real services and categories from the database.\
+\
+Service cards should contain:\
+\- Service name.\
+\- Short description.\
+\- Category.\
+\- Relevant visual treatment.\
+\- Request service action.\
+\
+Do not use arbitrary random images.\
+\
+Use consistent iconography or meaningful imagery.\
+\
+\## 10.3 Request service form\
+\
+Create a professional enquiry form.\
+\
+Use:\
+\- Clear field labels.\
+\- Proper spacing.\
+\- Logical grouping.\
+\- Inline validation.\
+\- Helpful descriptions.\
+\- Clear submit button.\
+\- Loading state.\
+\- Success confirmation.\
+\
+The form should be simple and trustworthy.\
+\
+Avoid unnecessary steps and decorative distractions.\
+\
+\---\
+\
+\# 11. TESTING AND OPERATIONAL TOOLS UI\
+\
+Route:\
+\
+/admin/test-tools\
+\
+Design this as an internal operations console.\
+\
+Organize controls into clear sections:\
+\
+\- Lead generation.\
+\- Concurrent request testing.\
+\- Payment simulation.\
+\- Quota monitoring.\
+\- Pending allocations.\
+\- Notification retries.\
+\- Execution history.\
+\
+Use:\
+\- Clear section headings.\
+\- Descriptive action buttons.\
+\- Confirmation dialogs.\
+\- Execution result panels.\
+\- Success and failure indicators.\
+\
+Do not put every testing action into one giant card.\
+\
+Keep the page organized and easy to scan.\
+\
+\---\
+\
+\# 12. RESPONSIVE DESIGN — NON-NEGOTIABLE\
+\
+The previous responsive implementation is not sufficient.\
+\
+Design the application for actual devices, not merely for screenshots.\
+\
+Test these viewport widths:\
+\
+\- 1440px and above.\
+\- 1280px.\
+\- 1024px.\
+\- 768px.\
+\- 430px.\
+\- 390px.\
+\- 360px.\
+\
+\## Desktop\
+\
+\- Persistent sidebar.\
+\- Full data tables.\
+\- Multi-column dashboard.\
+\- Balanced content width.\
+\- Clear spacing.\
+\
+\## Tablet\
+\
+\- Collapsible navigation.\
+\- Reduced column count.\
+\- Responsive metric grids.\
+\- Tables with carefully prioritized columns.\
+\- Appropriate chart resizing.\
+\
+\## Mobile\
+\
+Do not simply shrink desktop components.\
+\
+Implement a genuinely mobile-oriented interface.\
+\
+Requirements:\
+\
+\- Sidebar becomes a drawer.\
+\- Header becomes compact.\
+\- Main content uses appropriate padding.\
+\- Statistics become a two-column or single-column grid depending on available width.\
+\- Tables become responsive data cards or intentionally simplified views.\
+\- Filters become accessible drawers or expandable sections.\
+\- Dialogs fit within the screen.\
+\- Forms use full available width.\
+\- Buttons have comfortable touch targets.\
+\- Important actions remain visible.\
+\- Charts resize properly.\
+\- No accidental horizontal overflow.\
+\- Long customer information wraps appropriately.\
+\
+Do not hide essential functionality on mobile.\
+\
+Mobile layouts must feel intentionally designed.\
+\
+\---\
+\
+\# 13. ANIMATION AND INTERACTION QUALITY\
+\
+Use Motion / Framer Motion.\
+\
+Animations must be refined and purposeful.\
+\
+Implement:\
+\
+\- Smooth page entrance.\
+\- Subtle navigation transitions.\
+\- Button hover feedback.\
+\- Smooth drawers.\
+\- Smooth dialogs.\
+\- Form validation transitions.\
+\- Loading indicators.\
+\- Notification appearance.\
+\- Progress indicator animation.\
+\- New lead highlighting.\
+\- Smooth data updates.\
+\
+Use short, natural durations.\
+\
+Avoid excessive bouncing, scaling, rotating and glowing.\
+\
+Respect reduced-motion preferences.\
+\
+Maintain good performance.\
+\
+\---\
+\
+\# 14. INTERACTION COMPLETENESS\
+\
+Every visible element must have an intentional behavior.\
+\
+Verify:\
+\
+\- Navigation links.\
+\- Search inputs.\
+\- Filters.\
+\- Sort controls.\
+\- Pagination.\
+\- Buttons.\
+\- Dropdowns.\
+\- Tabs.\
+\- Dialogs.\
+\- Forms.\
+\- Tables.\
+\- Row actions.\
+\- Notification controls.\
+\- Profile menus.\
+\- Mobile navigation.\
+\
+No decorative element should look interactive if it does nothing.\
+\
+No visible button should be a placeholder.\
+\
+Provide:\
+\- Hover states.\
+\- Focus states.\
+\- Active states.\
+\- Disabled states.\
+\- Loading states.\
+\- Success feedback.\
+\- Error feedback.\
+\
+Use toast notifications where appropriate.\
+\
+Do not rely on alerts for normal application interactions.\
+\
+\---\
+\
+\# 15. ICONS AND VISUAL ASSETS\
+\
+Use Lucide icons consistently.\
+\
+Use one consistent icon size system.\
+\
+Do not mix emoji and professional icons.\
+\
+Use imagery only where it genuinely contributes to the customer-facing experience.\
+\
+Do not use:\
+\- Random stock images.\
+\- Inconsistent illustrations.\
+\- Unrelated photos.\
+\- Excessive background decoration.\
+\
+Keep the dashboard primarily data-focused.\
+\
+\---\
+\
+\# 16. COMPONENT REUSE\
+\
+Build reusable components:\
+\
+\- AppSidebar.\
+\- MobileNavigation.\
+\- AppHeader.\
+\- PageHeader.\
+\- MetricDisplay.\
+\- StatusBadge.\
+\- DataTable.\
+\- SearchField.\
+\- FilterBar.\
+\- Pagination.\
+\- EmptyState.\
+\- LoadingSkeleton.\
+\- ErrorState.\
+\- ConfirmDialog.\
+\- DetailDrawer.\
+\- LeadCard.\
+\- ProviderCard.\
+\- QuotaIndicator.\
+\- ActivityTimeline.\
+\- ChartContainer.\
+\
+Maintain a consistent API and styling system.\
+\
+Do not duplicate the same component design across multiple pages.\
+\
+\---\
+\
+\# 17. STRICT IMPLEMENTATION PROCESS\
+\
+Do not redesign the entire application blindly.\
+\
+First:\
+\
+1\. Inspect every existing route.\
+2\. Inspect the current design system.\
+3\. Inspect shared components.\
+4\. Identify visual inconsistencies.\
+5\. Identify responsive failures.\
+6\. Identify incomplete interactions.\
+7\. Identify components that should be reused.\
+\
+Then create a consistent UI improvement plan.\
+\
+Implement in this order:\
+\
+PHASE 1:\
+Design system, typography, spacing, colors and shared application shell.\
+\
+PHASE 2:\
+Administrator dashboard and navigation.\
+\
+PHASE 3:\
+Lead management, provider management and detail experiences.\
+\
+PHASE 4:\
+Provider portal and lead lifecycle UI.\
+\
+PHASE 5:\
+Services, categories, distribution and subscriptions.\
+\
+PHASE 6:\
+Public website and customer enquiry experience.\
+\
+PHASE 7:\
+Testing tools, analytics and reporting.\
+\
+PHASE 8:\
+Mobile responsiveness and tablet optimization.\
+\
+PHASE 9:\
+Motion, micro-interactions, accessibility and final polish.\
+\
+After each phase:\
+\- Run the application.\
+\- Inspect the actual rendered interface.\
+\- Test interactions.\
+\- Test responsive widths.\
+\- Fix visual defects.\
+\- Preserve existing backend functionality.\
+\
+Do not just generate CSS and claim completion.\
+\
+Actually inspect the resulting pages in the browser preview.\
+\
+\---\
+\
+\# 18. FINAL DESIGN ACCEPTANCE CRITERIA\
+\
+The UI is not complete until:\
+\
+\- All pages share one coherent design language.\
+\- The dashboard has professional visual hierarchy.\
+\- Data tables are readable and usable.\
+\- Provider management feels like a real SaaS CRM.\
+\- Lead details are easy to understand.\
+\- Forms feel polished.\
+\- Mobile layouts are intentionally designed.\
+\- Tablet layouts work correctly.\
+\- No horizontal overflow exists.\
+\- No unnecessary visual clutter exists.\
+\- Animations are smooth.\
+\- All interactions work.\
+\- Loading and empty states are polished.\
+\- The application does not resemble a generic AI-generated admin template.\
+\
+\---\
+\
+\# FINAL INSTRUCTION\
+\
+Do not interpret this task as simply changing colors, adding shadows or rounding cards.\
+\
+This is a complete product-level UI/UX improvement.\
+\
+Think like a senior SaaS product designer.\
+\
+Every page must have a clear purpose.\
+\
+Every component must have a reason to exist.\
+\
+Every interaction must be predictable.\
+\
+Every responsive layout must be intentional.\
+\
+The final PROWIDER interface should feel like a professionally designed, commercially viable SaaS product that real customers, providers and administrators would confidently use every day.\
+\
+\*\*VISUAL QUALITY, REAL-WORLD USABILITY, RESPONSIVENESS AND DESIGN CONSISTENCY ARE NON-NEGOTIABLE.\*\*\
+\
+Preserve all working backend functionality while delivering the improved frontend.\
+
+---
+
+# 3. How to make Google AI Studio actually follow this
+
+One additional instruction is especially important. After giving it the prompt, don't immediately ask it to redesign all the pages.
+
+Start with this:
+
+Before modifying any code, inspect the existing PROWIDER application and its rendered UI.\
+\
+I am not satisfied with the current visual quality. I want a substantial product-level redesign, not minor CSS changes.\
+\
+First, identify the 10 most important visual and responsive problems in the existing application.\
+\
+Then establish the complete shared design system and redesign the application shell.\
+\
+Show the actual implementation in the running preview.\
+\
+Do not start redesigning every page simultaneously.\
+\
+Prioritize exceptional visual quality, precise spacing, typography, visual hierarchy, professional data layouts and genuine mobile responsiveness.\
+\
+Preserve all existing working APIs, database integrations and business logic.\
+\
+After completing the shared design foundation, continue page by page using the master UI/UX specification.\
+
+**My advice:** Don't accept a result just because the AI says the redesign is complete. Judge the actual rendered dashboard, lead table, provider portal and mobile view. Those four screens will tell you whether the design is genuinely improving or whether Google AI Studio is simply applying a new coat of CSS.
